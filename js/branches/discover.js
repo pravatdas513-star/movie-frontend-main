@@ -1,4 +1,5 @@
 // Branch: Immersive Home Shelves, Full-Bleed Hero Carousel, Search, Randomizer & Sort/Filter
+import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction } from './psychMap.js';
 import { getVaultState } from './storage.js';
 import { registerCatalogPosters } from './posters.js';
 
@@ -138,6 +139,20 @@ function getSimilarItems(seed) {
 function pickHeroSpotlight() {
     const withPosters = catalogData.filter(m => m && m.poster);
     if (withPosters.length === 0) return [];
+    const profile = computePsychProfile(catalogData);
+    applyPsychTheme(profile);
+    if (profile.hasSignals) {
+        const state = getVaultState();
+        const watchedSet = new Set((state.checkedMovies || []).map(t => t.toLowerCase()));
+        const scored = withPosters
+            .filter(m => !watchedSet.has(m.title.toLowerCase()))
+            .map(m => ({ m, s: scoreItemForProfile(m, profile) }))
+            .filter(x => x.s > 0)
+            .sort((a, b) => b.s - a.s)
+            .slice(0, 8)
+            .map(x => x.m);
+        if (scored.length >= 4) return scored;
+    }
     const preferred = [
         "Whisper of the Heart",
         "Your Name",
@@ -283,8 +298,34 @@ export function renderHomeShelves() {
 
     const state = getVaultState();
     const watchedSet = new Set((state.checkedMovies || []).map(t => t.toLowerCase()));
+    const profile = computePsychProfile(catalogData);
+    applyPsychTheme(profile);
 
-    const html = SHELVES.map(shelf => {
+    let psychShelfHtml = '';
+    if (profile.hasSignals) {
+        const psychItems = catalogData
+            .filter(m => m && m.poster && !watchedSet.has(m.title.toLowerCase()))
+            .map(m => ({ m, s: scoreItemForProfile(m, profile) }))
+            .filter(x => x.s > 0)
+            .sort((a, b) => b.s - a.s)
+            .slice(0, 15)
+            .map(x => x.m);
+        if (psychItems.length > 0) {
+            psychShelfHtml = `
+                <div class="shelf-block">
+                    <div class="section-row-head">
+                        <span class="section-row-title">${escapeHtml(profile.dominant.shelfTitle)}</span>
+                    </div>
+                    <div class="shelf-track">
+                        ${psychItems.map(m => renderPosterCard(m, watchedSet, "shelf-card")).join('')}
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    const orderedShelves = rankShelvesForProfile(SHELVES, profile);
+    const html = psychShelfHtml + orderedShelves.map(shelf => {
         const items = catalogData.filter(shelf.filter).slice(0, 15);
         if (items.length === 0) return '';
 
