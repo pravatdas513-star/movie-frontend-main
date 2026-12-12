@@ -1571,7 +1571,7 @@ body {
     width: 28px;
     height: 28px;
     border: 3px solid rgba(255, 255, 255, 0.14);
-    border-top-color: #1ed760;
+    border-top-color: var(--green);
     border-radius: 50%;
     animation: cp-spin 0.75s linear infinite;
 }
