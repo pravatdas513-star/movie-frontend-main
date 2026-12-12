@@ -1,4 +1,4 @@
-// Branch: Universal Direct Trailer + Legal Where-to-Watch (Cached in Firebase)
+// Branch: Universal Direct Trailer + Static Legal Where-to-Watch (Cached in Firebase)
 import { CONFIG } from '../config.js';
 
 const MEDIA_API_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, '/api/media');
@@ -37,32 +37,45 @@ function renderProvidersUI(providers, country) {
         regionEl.textContent = country === 'IN' ? 'India' : country;
     }
 
-    const groups = [
-        { key: 'free',   label: 'Free',   cls: 'wtw-free' },
-        { key: 'stream', label: 'Stream', cls: 'wtw-stream' },
-        { key: 'rent',   label: 'Rent',   cls: 'wtw-rent' },
-        { key: 'buy',    label: 'Buy',    cls: 'wtw-buy' }
+    const freeItems = (providers && providers.free) || [];
+    const paidRaw = [
+        ...((providers && providers.stream) || []),
+        ...((providers && providers.rent) || []),
+        ...((providers && providers.buy) || [])
     ];
 
-    let html = '';
-    groups.forEach(g => {
-        const items = (providers && providers[g.key]) || [];
-        if (!items.length) return;
-        html += `
-            <div class="wtw-group">
-                <span class="wtw-group-badge ${g.cls}">${g.label}</span>
-                <div class="wtw-pills">
-                    ${items.map(p => `<a class="wtw-pill" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.name)} ↗</a>`).join('')}
-                </div>
-            </div>
-        `;
+    const seen = new Set();
+    const list = [];
+
+    freeItems.forEach(p => {
+        const name = String(p.name || '').trim();
+        if (!name || seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        list.push({ name, isFree: true });
     });
 
-    if (!html) {
+    paidRaw.forEach(p => {
+        const name = String(p.name || '').trim();
+        if (!name || seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        list.push({ name, isFree: false });
+    });
+
+    if (!list.length) {
         bodyEl.innerHTML = `<span class="wtw-empty">Not currently listed on major streaming platforms in this region.</span>`;
-    } else {
-        bodyEl.innerHTML = html;
+        return;
     }
+
+    bodyEl.innerHTML = `
+        <div class="wtw-static-list">
+            ${list.map(item => `
+                <div class="wtw-static-pill">
+                    <span class="wtw-platform-name">${escapeHtml(item.name)}</span>
+                    <span class="wtw-price-mark ${item.isFree ? 'wtw-mark-free' : 'wtw-mark-paid'}">${item.isFree ? 'FREE' : 'PAID'}</span>
+                </div>
+            `).join('')}
+        </div>
+    `;
 }
 
 function applyDirectTrailerUI(trailerId) {
@@ -77,6 +90,35 @@ export async function loadTitleMedia(seed) {
     const slug = slugifyTitle(seed.title + '_' + (seed.year || ''));
     const db = getFirestoreDb();
 
+    // Promise that resolves to the direct trailer_id so early clicks never open a search page
+    let resolveTrailerPromise;
+    const trailerReady = new Promise(r => { resolveTrailerPromise = r; });
+
+    const btn = document.getElementById('detailTrailerBtn');
+    if (btn) {
+        if (seed.trailer_id) {
+            applyDirectTrailerUI(seed.trailer_id);
+        } else {
+            btn.dataset.resolved = '0';
+            btn.onclick = async (e) => {
+                if (btn.dataset.resolved === '1') return;
+                e.preventDefault();
+                const origText = btn.textContent;
+                btn.textContent = '⏳ Loading...';
+                const vid = await trailerReady;
+                btn.textContent = origText;
+                if (vid) {
+                    const directUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`;
+                    btn.href = directUrl;
+                    btn.dataset.resolved = '1';
+                    window.open(directUrl, '_blank', 'noopener');
+                } else {
+                    window.open(btn.href, '_blank', 'noopener');
+                }
+            };
+        }
+    }
+
     // 1. Check Firebase cache first (instant load for all users)
     if (db) {
         try {
@@ -84,10 +126,11 @@ export async function loadTitleMedia(seed) {
             if (snap.exists) {
                 const cached = snap.data() || {};
                 const ageMs = Date.now() - Number(cached.updatedAt || 0);
-                if (ageMs < 1000 * 60 * 60 * 24 * 7) { // 7-day cache
+                if (ageMs < 1000 * 60 * 60 * 24 * 7) {
                     if (cached.trailer_id) {
                         seed.trailer_id = cached.trailer_id;
                         applyDirectTrailerUI(cached.trailer_id);
+                        resolveTrailerPromise(cached.trailer_id);
                     }
                     if (cached.providers) {
                         renderProvidersUI(cached.providers, cached.country || 'IN');
@@ -113,9 +156,10 @@ export async function loadTitleMedia(seed) {
             seed.trailer_id = finalTrailerId;
             applyDirectTrailerUI(finalTrailerId);
         }
+        resolveTrailerPromise(finalTrailerId);
         renderProvidersUI(data.providers || {}, data.country || 'IN');
 
-        // 3. Save globally to Firebase so nobody else has to wait
+        // 3. Save globally to Firebase
         if (db && (finalTrailerId || (data.providers && Object.values(data.providers).some(a => a.length > 0)))) {
             db.collection('title_media').doc(slug).set({
                 title: seed.title,
@@ -126,6 +170,7 @@ export async function loadTitleMedia(seed) {
             }, { merge: true }).catch(() => {});
         }
     } catch (e) {
+        resolveTrailerPromise(seed.trailer_id || '');
         const bodyEl = document.getElementById('whereToWatchBody');
         if (bodyEl) {
             bodyEl.innerHTML = `<span class="wtw-empty">Streaming platforms waking up on server — reopen in a moment.</span>`;
