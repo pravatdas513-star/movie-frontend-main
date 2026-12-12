@@ -1776,9 +1776,9 @@ body {
     inset: -20px !important;
     background-size: cover !important;
     background-position: center 25% !important;
-    filter: blur(18px) saturate(1.35) brightness(0.72) !important;
+    filter: blur(9px) saturate(1.25) brightness(0.68) !important;
     opacity: 0.92 !important;
-    transform: scale(1.12) !important;
+    transform: scale(1.06) !important;
     z-index: 0 !important;
     pointer-events: none !important;
 }
