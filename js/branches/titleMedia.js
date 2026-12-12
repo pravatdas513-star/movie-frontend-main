@@ -184,3 +184,42 @@ export async function loadTitleMedia(seed) {
         }
     }
 }
+
+// Global direct-play handler for Home Hero & Card Trailer buttons
+window.playDirectTrailer = async function(btn) {
+    if (!btn) return;
+    const title = (btn.dataset.title || '').trim();
+    const year = (btn.dataset.year || '').trim();
+    const existingId = (btn.dataset.trailerid || '').trim();
+    if (!title) return;
+
+    if (existingId) {
+        window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(existingId)}`, '_blank', 'noopener');
+        return;
+    }
+
+    const popup = window.open('about:blank', '_blank');
+    const origText = btn.textContent;
+    btn.textContent = '⏳ Loading...';
+
+    try {
+        const url = `${MEDIA_API_BASE}?title=${encodeURIComponent(title)}&year=${encodeURIComponent(year)}&country=IN&need_trailer=1`;
+        const res = await fetch(url);
+        const data = res.ok ? await res.json() : {};
+        const vid = data.trailer_id || '';
+        btn.textContent = origText;
+        if (vid) {
+            btn.dataset.trailerid = vid;
+            const directUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`;
+            if (popup && !popup.closed) popup.location.href = directUrl;
+            else window.location.href = directUrl;
+        } else {
+            if (popup && !popup.closed) popup.close();
+            btn.textContent = 'Trailer Unavailable';
+            setTimeout(() => { btn.textContent = origText; }, 2000);
+        }
+    } catch {
+        btn.textContent = origText;
+        if (popup && !popup.closed) popup.close();
+    }
+};

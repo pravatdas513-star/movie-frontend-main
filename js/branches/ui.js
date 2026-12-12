@@ -81,7 +81,7 @@ export function renderPartHTML(part, state, customHeader = "Your Recommendations
                     <button class="card-btn btn-watched ${isWatched ? 'active' : ''}" onclick="toggleWatchedCard(this)">
                         ${isWatched ? '✓ Watched' : '✓ Seen'}
                     </button>
-                    <a class="card-btn btn-trailer" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
+                    <button type="button" class="card-btn btn-trailer" onclick="window.playDirectTrailer(this)" data-title="${rawTitle.replace(/"/g, '&quot;')}" data-year="${year || ''}" data-trailerid="">▶ Trailer</button>
                 </div>
             </div>
         </div>`;

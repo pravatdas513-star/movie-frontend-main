@@ -204,7 +204,7 @@ export function renderHeroCarousel() {
                     <h1 class="hero-title">${escapeHtml(m.title)}</h1>
                     <div class="hero-genres">${escapeHtml(genres)} • ${escapeHtml(String(m.year || ''))}</div>
                     <div class="hero-actions" onclick="event.stopPropagation()">
-                        <button type="button" id="detailTrailerBtn" class="hero-btn-primary">▶ Trailer</button>
+                        <button type="button" class="hero-btn-primary" onclick="window.playDirectTrailer(this)" data-title="${safeTitle}" data-year="${m.year || ''}" data-trailerid="${m.trailer_id || ''}">▶ Trailer</button>
                         <button type="button" class="hero-btn-secondary ${isSaved ? 'saved' : ''}" onclick="quickToggleSave('${safeTitle}', this)">${isSaved ? '✓ My List' : '+ My List'}</button>
                     </div>
                 </div>
@@ -820,7 +820,7 @@ function renderDetailOverlay(seed) {
                     </div>
                 </div>
                 <div class="detail-action-row">
-                    <a class="hero-btn-primary" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
+                    <button type="button" id="detailTrailerBtn" class="hero-btn-primary">▶ Trailer</button>
                     <button type="button" class="hero-btn-secondary btn-save ${isSaved ? 'saved active' : ''}" onclick="toggleSaveCard(this)">${isSaved ? '✓ My List' : '+ My List'}</button>
                     <button type="button" class="hero-btn-secondary btn-watched ${isWatched ? 'saved active' : ''}" onclick="toggleWatchedCard(this)">${isWatched ? '✓ Watched' : '✓ Seen'}</button>
                 </div>
