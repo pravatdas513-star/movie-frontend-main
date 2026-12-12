@@ -64,6 +64,15 @@ export async function loadCatalog() {
         const res = await fetch('data/catalog.json?v=19');
         if (!res.ok) throw new Error("Catalog fetch failed");
         catalogData = await res.json();
+        try {
+            const res2 = await fetch('data/catalog_2.json?v=1');
+            if (res2.ok) {
+                const extra = await res2.json();
+                if (Array.isArray(extra) && extra.length > 0) {
+                    catalogData = catalogData.concat(extra);
+                }
+            }
+        } catch (e2) {}
         catalogData.forEach(m => { if (m.poster && !m.poster.startsWith('http') && !m.poster.includes('?')) m.poster += '?v=hd13'; });
         registerCatalogPosters(catalogData);
     } catch (e) {
