@@ -1,5 +1,5 @@
 // Branch: Individual Frontend Optimization (Psychological Map & Adaptive Theme Engine)
-import { getVaultState } from '../vault.js';
+import { getVaultState } from './storage.js';
 
 const PSYCH_STORAGE_KEY = 'chillipick_psych_map_v1';
 
