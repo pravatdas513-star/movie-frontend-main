@@ -2,6 +2,7 @@
 import { CONFIG } from '../config.js';
 
 const MEDIA_API_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, '/api/media');
+const TRAILER_REDIRECT_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, '/api/trailer');
 const CACHE_VERSION = 2;
 
 function slugifyTitle(title) {
@@ -27,6 +28,13 @@ function escapeHtml(str) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+
+function buildDirectTrailerUrl(title, year, videoId) {
+    if (videoId) {
+        return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+    }
+    return `${TRAILER_REDIRECT_BASE}?title=${encodeURIComponent(title || '')}&year=${encodeURIComponent(year || '')}`;
 }
 
 function renderProvidersUI(providers, country) {
@@ -86,49 +94,14 @@ export async function loadTitleMedia(seed) {
     const db = getFirestoreDb();
 
     let resolvedId = seed.trailer_id || '';
-    let resolveTrailerPromise;
-    const trailerReady = new Promise(r => { resolveTrailerPromise = r; });
-
-    const setResolved = (vid) => {
-        if (vid) {
-            resolvedId = vid;
-            seed.trailer_id = vid;
-        }
-        resolveTrailerPromise(resolvedId);
-    };
 
     const btn = document.getElementById('detailTrailerBtn');
     if (btn) {
-        btn.onclick = async (e) => {
+        btn.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
-
-            // If we already have the exact YouTube video ID, open it directly!
-            if (resolvedId) {
-                window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(resolvedId)}`, '_blank', 'noopener');
-                return;
-            }
-
-            // Open blank tab synchronously so mobile browsers never block the popup
-            const popup = window.open('about:blank', '_blank');
-            const origText = btn.textContent;
-            btn.textContent = '⏳ Loading...';
-
-            const vid = await trailerReady;
-            btn.textContent = origText;
-
-            if (vid) {
-                const directUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`;
-                if (popup && !popup.closed) {
-                    popup.location.href = directUrl;
-                } else {
-                    window.location.href = directUrl;
-                }
-            } else {
-                if (popup && !popup.closed) popup.close();
-                btn.textContent = 'Trailer Unavailable';
-                setTimeout(() => { btn.textContent = origText; }, 2000);
-            }
+            const targetUrl = buildDirectTrailerUrl(seed.title, seed.year || '', resolvedId);
+            window.open(targetUrl, '_blank', 'noopener');
         };
     }
 
@@ -140,7 +113,10 @@ export async function loadTitleMedia(seed) {
                 const cached = snap.data() || {};
                 const ageMs = Date.now() - Number(cached.updatedAt || 0);
                 if (cached.v === CACHE_VERSION && ageMs < 1000 * 60 * 60 * 24 * 7) {
-                    if (cached.trailer_id) setResolved(cached.trailer_id);
+                    if (cached.trailer_id) {
+                        resolvedId = cached.trailer_id;
+                        seed.trailer_id = cached.trailer_id;
+                    }
                     if (cached.providers) {
                         renderProvidersUI(cached.providers, cached.country || 'IN');
                         if (resolvedId) return;
@@ -160,7 +136,10 @@ export async function loadTitleMedia(seed) {
         if (!res.ok) throw new Error('media api status ' + res.status);
         const data = await res.json();
 
-        setResolved(resolvedId || data.trailer_id || '');
+        if (!resolvedId && data.trailer_id) {
+            resolvedId = data.trailer_id;
+            seed.trailer_id = data.trailer_id;
+        }
         renderProvidersUI(data.providers || {}, data.country || 'IN');
 
         // 3. Save to Firebase v2 cache
@@ -175,7 +154,6 @@ export async function loadTitleMedia(seed) {
             }, { merge: true }).catch(() => {});
         }
     } catch (e) {
-        setResolved(resolvedId);
         const bodyEl = document.getElementById('whereToWatchBody');
         const regionEl = document.getElementById('whereToWatchRegion');
         if (regionEl) regionEl.textContent = 'Not sure';
@@ -185,41 +163,13 @@ export async function loadTitleMedia(seed) {
     }
 }
 
-// Global direct-play handler for Home Hero & Card Trailer buttons
-window.playDirectTrailer = async function(btn) {
+// Global direct-play handler for Home Hero & Card Trailer buttons (zero about:blank!)
+window.playDirectTrailer = function(btn) {
     if (!btn) return;
     const title = (btn.dataset.title || '').trim();
     const year = (btn.dataset.year || '').trim();
     const existingId = (btn.dataset.trailerid || '').trim();
     if (!title) return;
-
-    if (existingId) {
-        window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(existingId)}`, '_blank', 'noopener');
-        return;
-    }
-
-    const popup = window.open('about:blank', '_blank');
-    const origText = btn.textContent;
-    btn.textContent = '⏳ Loading...';
-
-    try {
-        const url = `${MEDIA_API_BASE}?title=${encodeURIComponent(title)}&year=${encodeURIComponent(year)}&country=IN&need_trailer=1`;
-        const res = await fetch(url);
-        const data = res.ok ? await res.json() : {};
-        const vid = data.trailer_id || '';
-        btn.textContent = origText;
-        if (vid) {
-            btn.dataset.trailerid = vid;
-            const directUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`;
-            if (popup && !popup.closed) popup.location.href = directUrl;
-            else window.location.href = directUrl;
-        } else {
-            if (popup && !popup.closed) popup.close();
-            btn.textContent = 'Trailer Unavailable';
-            setTimeout(() => { btn.textContent = origText; }, 2000);
-        }
-    } catch {
-        btn.textContent = origText;
-        if (popup && !popup.closed) popup.close();
-    }
+    const targetUrl = buildDirectTrailerUrl(title, year, existingId);
+    window.open(targetUrl, '_blank', 'noopener');
 };
