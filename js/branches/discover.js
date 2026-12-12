@@ -1,4 +1,5 @@
 // Branch: Immersive Home Shelves, Full-Bleed Hero Carousel, Search, Randomizer & Sort/Filter
+import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
 import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction } from './psychMap.js';
 import { getVaultState } from './storage.js';
 import { registerCatalogPosters } from './posters.js';
@@ -805,7 +806,17 @@ function renderDetailOverlay(seed) {
                     <span class="detail-tag">${typeLabel} • ${escapeHtml(String(seed.year || ''))}</span>
                     ${tagsHtml}
                 </div>
-                <p class="detail-hero-desc">${escapeHtml(seed.desc || '')}</p>
+                <div class="ratings-compare-bar">
+                    <div class="rating-pill imdb-pill">
+                        <span class="rating-badge-label">IMDb</span>
+                        <span class="rating-badge-val">★ ${seed.rating ? escapeHtml(String(seed.rating)) : '—'}</span>
+                    </div>
+                    <div class="rating-pill fan-pill">
+                        <span class="rating-badge-label">Fans</span>
+                        <span class="rating-badge-val" id="global-fan-score">…</span>
+                        <span class="rating-badge-sub" id="global-fan-count"></span>
+                    </div>
+                </div>
                 <div class="detail-action-row">
                     <a class="hero-btn-primary" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
                     <button type="button" class="hero-btn-secondary btn-save ${isSaved ? 'saved active' : ''}" onclick="toggleSaveCard(this)">${isSaved ? '✓ My List' : '+ My List'}</button>
@@ -815,15 +826,43 @@ function renderDetailOverlay(seed) {
         </div>
 
         <div class="detail-body-wrap">
-            <div class="experience-box">
-                <div class="experience-header">
-                    <span class="experience-title">🧠 How did <b>${escapeHtml(seed.title)}</b> hit you?</span>
-                    <span class="experience-badge">Trains your Taste Map</span>
+            <div class="story-card">
+                <div class="story-card-head">
+                    <span class="story-card-title">📖 Story</span>
+                    <button type="button" class="story-ai-link" onclick="window._askTitleAI('${safeTitle}', 'Give me a gripping 3-sentence spoiler-free story summary of ${safeTitle}.')">✨ Full Story</button>
                 </div>
-                <textarea id="movieExperienceInput" class="experience-input" rows="2" placeholder="Share what you loved, hated, or how it made you feel...">${escapeHtml(existingNote)}</textarea>
-                <div class="experience-footer">
-                    <span id="experienceStatus" class="experience-status ${existingNote ? 'saved' : ''}">${existingNote ? '✓ Saved to your taste profile' : 'Private • Personalizes your AI picks'}</span>
-                    <button type="button" class="action-btn" onclick="saveMovieExperience('${safeTitle}')">Save Feeling</button>
+                <p class="story-card-text">${escapeHtml(seed.desc && seed.desc.trim() ? seed.desc : 'No synopsis cached yet — tap Full Story above for an instant AI breakdown.')}</p>
+            </div>
+
+            <div class="fan-rate-card">
+                <div class="fan-rate-head">
+                    <span class="fan-rate-title">🔥 Rate for Everyone</span>
+                    <span class="fan-rate-status" id="fan-rate-status">${getUserVoteForTitle(seed.title) ? 'Your vote is live globally' : 'Tap to vote globally'}</span>
+                </div>
+                <div class="fan-pills-row">
+                    ${FAN_REACTIONS.map(r => `
+                        <button type="button" class="fan-pill-btn ${getUserVoteForTitle(seed.title) === r.score ? 'active' : ''}" data-score="${r.score}" onclick="window._submitFanRating('${safeTitle}', ${r.score})">
+                            <span class="fan-pill-emoji">${r.emoji}</span>
+                            <span class="fan-pill-label">${r.label}</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="title-ai-box">
+                <div class="title-ai-head">
+                    <span class="title-ai-title">✨ Ask AI about <b>${escapeHtml(seed.title)}</b></span>
+                    <span class="experience-badge">Interactive • Trains Taste</span>
+                </div>
+                <div class="title-ai-chips">
+                    <button type="button" class="title-ai-chip" onclick="window._askTitleAI('${safeTitle}', 'Is ${safeTitle} worth watching? Give me an honest spoiler-free take.')">Worth watching?</button>
+                    <button type="button" class="title-ai-chip" onclick="window._askTitleAI('${safeTitle}', 'What is the vibe and emotional tone of ${safeTitle}?')">Vibe & Mood</button>
+                    <button type="button" class="title-ai-chip" onclick="window._askTitleAI('${safeTitle}', 'Explain the story and ending of ${safeTitle}.')">Ending explained</button>
+                </div>
+                <div id="titleAiFeed" class="title-ai-feed" style="display:none;"></div>
+                <div class="title-ai-input-row">
+                    <input id="titleAiInput" class="title-ai-input" type="text" placeholder="Ask anything or share how it made you feel..." onkeydown="if(event.key==='Enter'){window._askTitleAI('${safeTitle}');}">
+                    <button id="titleAiSendBtn" type="button" class="action-btn" onclick="window._askTitleAI('${safeTitle}')">Ask</button>
                 </div>
             </div>
 
@@ -840,6 +879,7 @@ function renderDetailOverlay(seed) {
 
     detailEl.style.display = 'block';
     detailEl.scrollTop = 0;
+    loadGlobalFanRating(seed.title);
 }
 
 export async function initDiscover() {
