@@ -198,7 +198,43 @@ export function renderHeroCarousel() {
         </div>
     `;
 
+    attachHeroSwipe(el);
     startHeroAutoRotate();
+}
+
+function attachHeroSwipe(el) {
+    if (!el || el.dataset.swipeBound) return;
+    el.dataset.swipeBound = "1";
+    let startX = 0, startY = 0, isDragging = false, didSwipe = false;
+
+    const onStart = (x, y) => { startX = x; startY = y; isDragging = true; didSwipe = false; };
+    const onEnd = (x, y) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const dx = x - startX;
+        const dy = y - startY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && heroItems.length > 1) {
+            didSwipe = true;
+            const next = dx < 0
+                ? (heroIndex + 1) % heroItems.length
+                : (heroIndex - 1 + heroItems.length) % heroItems.length;
+            goToHeroSlide(next);
+            startHeroAutoRotate();
+            setTimeout(() => { didSwipe = false; }, 120);
+        }
+    };
+
+    el.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    el.addEventListener('touchend', e => {
+        if (e.changedTouches.length === 1) onEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }, { passive: true });
+    el.addEventListener('mousedown', e => onStart(e.clientX, e.clientY));
+    el.addEventListener('mouseup', e => onEnd(e.clientX, e.clientY));
+    el.addEventListener('click', e => {
+        if (didSwipe) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
 }
 
 function startHeroAutoRotate() {
@@ -338,10 +374,11 @@ function renderSeeAllContent() {
 
     const remaining = allItems.length - items.length;
     const footer = remaining > 0
-        ? `<div class="discover-load-more-wrap"><span class="discover-count-note">Showing ${items.length} of ${allItems.length} titles</span><button class="action-btn" onclick="loadMoreSeeAll()">Load More (+${Math.min(PAGE_SIZE, remaining)})</button></div>`
+        ? `<div id="see-all-sentinel" class="infinite-sentinel"><div class="infinite-spinner"></div><span class="discover-count-note">Showing ${items.length} of ${allItems.length} titles</span></div>`
         : `<div class="discover-load-more-wrap"><span class="discover-count-note">Showing all ${allItems.length} titles</span></div>`;
 
     body.innerHTML = inner + footer;
+    if (remaining > 0) observeInfiniteSentinel('see-all-sentinel', loadMoreSeeAll, body);
 }
 
 /* =========================================
@@ -524,15 +561,38 @@ export function renderDiscoverGrid() {
 
     if (loadMoreWrap) {
         if (items.length < allItems.length) {
-            const remaining = allItems.length - items.length;
             loadMoreWrap.innerHTML = `
-                <span class="discover-count-note">Showing ${items.length} of ${allItems.length} titles</span>
-                <button type="button" class="action-btn" onclick="loadMoreDiscover()">Load More (+${Math.min(PAGE_SIZE, remaining)})</button>
+                <div id="discover-sentinel" class="infinite-sentinel">
+                    <div class="infinite-spinner"></div>
+                    <span class="discover-count-note">Showing ${items.length} of ${allItems.length} titles</span>
+                </div>
             `;
+            observeInfiniteSentinel('discover-sentinel', loadMoreDiscover, null);
         } else {
             loadMoreWrap.innerHTML = `<span class="discover-count-note">Showing all ${allItems.length} titles</span>`;
         }
     }
+}
+
+const infiniteObservers = {};
+function observeInfiniteSentinel(id, callback, rootEl) {
+    if (infiniteObservers[id]) {
+        infiniteObservers[id].disconnect();
+        delete infiniteObservers[id];
+    }
+    const target = document.getElementById(id);
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    let triggered = false;
+    const obs = new IntersectionObserver((entries) => {
+        if (triggered) return;
+        if (entries.some(e => e.isIntersecting)) {
+            triggered = true;
+            obs.disconnect();
+            setTimeout(() => callback(), 180);
+        }
+    }, { root: rootEl || null, rootMargin: '220px' });
+    obs.observe(target);
+    infiniteObservers[id] = obs;
 }
 
 export function loadMoreDiscover() {
