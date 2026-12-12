@@ -896,3 +896,13 @@ export async function initDiscover() {
         }, { passive: true });
     }
 }
+
+// Global handlers for Title Social branch (Fan Ratings + Inline Ask AI)
+window._submitFanRating = (title, score) => {
+    const item = catalogData.find(m => m && m.title && m.title.toLowerCase() === String(title || '').toLowerCase());
+    submitFanRating(title, score, item, catalogData);
+};
+window._askTitleAI = (title, presetPrompt) => {
+    const item = catalogData.find(m => m && m.title && m.title.toLowerCase() === String(title || '').toLowerCase());
+    askInlineTitleAI(title, item ? item.year : '', item ? item.is_movie : false, presetPrompt, item, catalogData);
+};
