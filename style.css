@@ -1763,3 +1763,41 @@ body {
     background: var(--green);
     color: #000;
 }
+
+/* =========================================
+   CINEMATIC BLURRED POSTER COVER BACKDROP
+========================================= */
+.detail-hero-banner {
+    position: relative !important;
+    overflow: hidden !important;
+}
+.detail-hero-blur {
+    position: absolute !important;
+    inset: -20px !important;
+    background-size: cover !important;
+    background-position: center 25% !important;
+    filter: blur(18px) saturate(1.35) brightness(0.72) !important;
+    opacity: 0.92 !important;
+    transform: scale(1.12) !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+}
+.detail-hero-fade {
+    position: absolute !important;
+    inset: 0 !important;
+    background: linear-gradient(
+        to bottom,
+        rgba(8, 10, 14, 0.12) 0%,
+        rgba(8, 10, 14, 0.38) 52%,
+        var(--bg, #0b0d12) 100%
+    ) !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+}
+.detail-hero-inner {
+    position: relative !important;
+    z-index: 2 !important;
+}
+.detail-poster-card {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+}
