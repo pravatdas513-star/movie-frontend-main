@@ -844,6 +844,7 @@ function renderDetailOverlay(seed) {
                         <button type="button" class="fan-pill-btn ${getUserVoteForTitle(seed.title) === r.score ? 'active' : ''}" data-score="${r.score}" onclick="window._submitFanRating('${safeTitle}', ${r.score})">
                             <span class="fan-pill-emoji">${r.emoji}</span>
                             <span class="fan-pill-label">${r.label}</span>
+                            <span class="fan-pill-cnt" id="fan-cnt-${r.key}" style="display:none;"></span>
                         </button>
                     `).join('')}
                 </div>
