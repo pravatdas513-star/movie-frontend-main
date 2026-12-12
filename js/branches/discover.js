@@ -204,7 +204,7 @@ export function renderHeroCarousel() {
                     <h1 class="hero-title">${escapeHtml(m.title)}</h1>
                     <div class="hero-genres">${escapeHtml(genres)} • ${escapeHtml(String(m.year || ''))}</div>
                     <div class="hero-actions" onclick="event.stopPropagation()">
-                        <a id="detailTrailerBtn" class="hero-btn-primary" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
+                        <button type="button" id="detailTrailerBtn" class="hero-btn-primary">▶ Trailer</button>
                         <button type="button" class="hero-btn-secondary ${isSaved ? 'saved' : ''}" onclick="quickToggleSave('${safeTitle}', this)">${isSaved ? '✓ My List' : '+ My List'}</button>
                     </div>
                 </div>
