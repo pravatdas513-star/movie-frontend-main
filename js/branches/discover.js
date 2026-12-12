@@ -746,6 +746,8 @@ export function applyFilters() {
    HERO DETAIL SPOTLIGHT OVERLAY
 ========================================= */
 export function showSimilarTo(title) {
+    const _clicked = catalogData.find(m => m && m.title && m.title.toLowerCase() === String(title || '').toLowerCase());
+    if (_clicked) { recordPsychInteraction(_clicked, 1.5); applyPsychTheme(computePsychProfile(catalogData)); heroItems = []; renderHeroCarousel(); renderHomeShelves(); }
     const seed = catalogData.find(m => m.title.toLowerCase() === (title || "").toLowerCase());
     if (!seed) return;
     activeDetailSeed = seed;
