@@ -1,5 +1,6 @@
 // Branch: Immersive Home Shelves, Full-Bleed Hero Carousel, Search, Randomizer & Sort/Filter
 import { loadTitleMedia } from './titleMedia.js';
+import { loadWatchOrderGuide } from './titleGuide.js';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
 import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction } from './psychMap.js';
 import { getVaultState } from './storage.js';
@@ -845,6 +846,16 @@ function renderDetailOverlay(seed) {
                 <p class="story-card-text">${escapeHtml(seed.desc && seed.desc.trim() ? seed.desc : 'No synopsis cached yet — tap Full Story above for an instant AI breakdown.')}</p>
             </div>
 
+            <div class="guide-card">
+                <div class="guide-head">
+                    <span class="guide-title">🧭 Watch Order & Start Guide</span>
+                    <span class="guide-badge" id="watchOrderBadge">Checking...</span>
+                </div>
+                <div id="watchOrderBody" class="guide-body">
+                    <span class="guide-loading">Mapping where to start & watch order...</span>
+                </div>
+            </div>
+
             <div class="fan-rate-card">
                 <div class="fan-rate-head">
                     <span class="fan-rate-title">🔥 Rate for Everyone</span>
@@ -893,6 +904,7 @@ function renderDetailOverlay(seed) {
     detailEl.scrollTop = 0;
     loadGlobalFanRating(seed.title);
     loadTitleMedia(seed);
+    loadWatchOrderGuide(seed);
 }
 
 export async function initDiscover() {
