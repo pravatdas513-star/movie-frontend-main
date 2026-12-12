@@ -1,4 +1,5 @@
 // Branch: Immersive Home Shelves, Full-Bleed Hero Carousel, Search, Randomizer & Sort/Filter
+import { loadTitleMedia } from './titleMedia.js';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
 import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction } from './psychMap.js';
 import { getVaultState } from './storage.js';
@@ -202,7 +203,7 @@ export function renderHeroCarousel() {
                     <h1 class="hero-title">${escapeHtml(m.title)}</h1>
                     <div class="hero-genres">${escapeHtml(genres)} • ${escapeHtml(String(m.year || ''))}</div>
                     <div class="hero-actions" onclick="event.stopPropagation()">
-                        <a class="hero-btn-primary" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
+                        <a id="detailTrailerBtn" class="hero-btn-primary" href="${trailerUrl}" target="_blank" rel="noopener">▶ Trailer</a>
                         <button type="button" class="hero-btn-secondary ${isSaved ? 'saved' : ''}" onclick="quickToggleSave('${safeTitle}', this)">${isSaved ? '✓ My List' : '+ My List'}</button>
                     </div>
                 </div>
@@ -826,6 +827,16 @@ function renderDetailOverlay(seed) {
         </div>
 
         <div class="detail-body-wrap">
+            <div class="wtw-card">
+                <div class="wtw-head">
+                    <span class="wtw-title">📺 Where to Watch</span>
+                    <span class="wtw-region" id="whereToWatchRegion">Checking...</span>
+                </div>
+                <div id="whereToWatchBody" class="wtw-body">
+                    <span class="wtw-loading">Finding legal streaming platforms...</span>
+                </div>
+            </div>
+
             <div class="story-card">
                 <div class="story-card-head">
                     <span class="story-card-title">📖 Story</span>
@@ -881,6 +892,7 @@ function renderDetailOverlay(seed) {
     detailEl.style.display = 'block';
     detailEl.scrollTop = 0;
     loadGlobalFanRating(seed.title);
+    loadTitleMedia(seed);
 }
 
 export async function initDiscover() {
