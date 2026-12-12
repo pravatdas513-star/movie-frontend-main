@@ -809,7 +809,7 @@ function renderDetailOverlay(seed) {
                 <div class="ratings-compare-bar">
                     <div class="rating-pill imdb-pill">
                         <span class="rating-badge-label">IMDb</span>
-                        <span class="rating-badge-val">★ ${seed.rating ? escapeHtml(String(seed.rating)) : '—'}</span>
+                        <span class="rating-badge-val">★ ${seed.rating ? escapeHtml((Number(seed.rating) > 10 ? (Number(seed.rating) / 10) : Number(seed.rating)).toFixed(1)) : '—'}</span>
                     </div>
                     <div class="rating-pill fan-pill">
                         <span class="rating-badge-label">Fans</span>
