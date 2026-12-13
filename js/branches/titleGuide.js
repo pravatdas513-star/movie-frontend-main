@@ -6,9 +6,9 @@ function loadStaticGuides() {
   return staticGuidesPromise;
 }
 function slugifyTitle(t) {
-  return String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "untitled";
+  return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "untitled";
 }
-function normText(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+function normText(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 function isCurrentStep(st, seed) {
   const sNorm = normText(seed.title), tNorm = normText(st.title);
   if (!sNorm || !tNorm) return false;
