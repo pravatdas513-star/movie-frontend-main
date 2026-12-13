@@ -902,7 +902,7 @@ function renderDetailOverlay(seed) {
     detailEl.scrollTop = 0;
     loadGlobalFanRating(seed.title);
     loadTitleMedia(seed);
-    loadWatchOrderGuide(seed);
+    loadWatchOrderGuide(seed, catalogData, showSimilarTo);
 }
 
 export async function initDiscover() {

@@ -27,7 +27,51 @@ function formatMetaBadge(st) {
   }
   return typ || "";
 }
-function renderWatchOrderUI(guide, seed) {
+function injectCarouselStyles() {
+  if (document.getElementById("ww-3d-carousel-css")) return;
+  const st = document.createElement("style");
+  st.id = "ww-3d-carousel-css";
+  st.textContent = "
+    .fc-wrap{position:relative;margin:4px 0 16px;padding:8px 0 6px;user-select:none;overflow:hidden;}
+    .fc-stage{position:relative;height:210px;perspective:900px;display:flex;align-items:center;justify-content:center;touch-action:pan-y;}
+    .fc-card{position:absolute;width:124px;height:184px;border-radius:12px;overflow:hidden;cursor:pointer;background:#111827;border:1.5px solid rgba(255,255,255,0.14);box-shadow:0 12px 26px rgba(0,0,0,0.55);transition:transform 0.34s cubic-bezier(.22,.8,.36,1),opacity 0.34s ease,border-color 0.25s ease,box-shadow 0.25s ease;will-change:transform,opacity;}
+    .fc-card.is-center{border-color:#06c149;box-shadow:0 14px 32px rgba(6,193,73,0.28),0 0 0 1px rgba(6,193,73,0.45);}
+    .fc-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+    .fc-fallback{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font-size:12px;font-weight:700;color:#e2e8f0;background:linear-gradient(145deg,#1e293b,#0f172a);}
+    .fc-num{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;color:#fff;background:rgba(0,0,0,0.72);border:1px solid rgba(255,255,255,0.18);padding:2px 6px;border-radius:999px;backdrop-filter:blur(4px);}
+    .fc-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:20;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);background:rgba(15,23,42,0.78);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(6px);}
+    .fc-nav:hover{background:rgba(6,193,73,0.28);border-color:#06c149;}
+    .fc-prev{left:4px;} .fc-next{right:4px;}
+    .fc-meta{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;padding:0 8px;flex-wrap:wrap;text-align:center;}
+    .fc-title{font-size:13px;font-weight:700;color:#f8fafc;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .fc-open-btn{cursor:pointer;font-size:11px;font-weight:700;color:#06c149;background:rgba(6,193,73,0.14);border:1px solid rgba(6,193,73,0.5);padding:3px 10px;border-radius:999px;}
+    .guide-step{cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;}
+    .guide-step:hover{background:rgba(255,255,255,0.05);}
+  ";
+  document.head.appendChild(st);
+}
+function buildCatalogLookup(catalog) {
+  const bySlug = new Map(), byNorm = new Map();
+  if (!Array.isArray(catalog)) return { bySlug, byNorm };
+  for (let i = 0; i < catalog.length; i++) {
+    const m = catalog[i];
+    if (!m || !m.title) continue;
+    const sl = slugifyTitle(m.title + "_" + (m.year || ""));
+    if (!bySlug.has(sl)) bySlug.set(sl, m);
+    const nt = normText(m.title);
+    if (nt && !byNorm.has(nt)) byNorm.set(nt, m);
+  }
+  return { bySlug, byNorm };
+}
+function findCatalogItem(st, lookup) {
+  if (!lookup) return null;
+  if (st.slug && lookup.bySlug.has(st.slug)) return lookup.bySlug.get(st.slug);
+  const sl = slugifyTitle((st.title || "") + "_" + (st.year || ""));
+  if (lookup.bySlug.has(sl)) return lookup.bySlug.get(sl);
+  const nt = normText(st.title);
+  return (nt && lookup.byNorm.has(nt)) ? lookup.byNorm.get(nt) : null;
+}
+function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   const bodyEl = document.getElementById("watchOrderBody");
   const badgeEl = document.getElementById("watchOrderBadge");
   if (!bodyEl) return;
@@ -45,28 +89,139 @@ function renderWatchOrderUI(guide, seed) {
     bodyEl.appendChild(wrap);
     return;
   }
+  injectCarouselStyles();
   if (badgeEl) badgeEl.textContent = steps.length + " Parts";
+  const lookup = buildCatalogLookup(catalog);
+  let curPageIdx = steps.findIndex(function(st){ return seed ? isCurrentStep(st, seed) : false; });
+  if (curPageIdx < 0) curPageIdx = 0;
+  let activeIdx = curPageIdx;
   const INITIAL_LIMIT = 5, STEP_INC = 10;
-  let visibleCount = INITIAL_LIMIT;
+  let visibleCount = Math.max(INITIAL_LIMIT, activeIdx + 1);
+
+  const fcWrap = document.createElement("div");
+  fcWrap.className = "fc-wrap";
+  const stage = document.createElement("div");
+  stage.className = "fc-stage";
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button"; prevBtn.className = "fc-nav fc-prev"; prevBtn.textContent = "<";
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button"; nextBtn.className = "fc-nav fc-next"; nextBtn.textContent = ">";
+  const metaBar = document.createElement("div");
+  metaBar.className = "fc-meta";
+  const activeTitleEl = document.createElement("span");
+  activeTitleEl.className = "fc-title";
+  const openBtn = document.createElement("button");
+  openBtn.type = "button"; openBtn.className = "fc-open-btn"; openBtn.textContent = "Open Part";
+  metaBar.appendChild(activeTitleEl);
+  metaBar.appendChild(openBtn);
+  fcWrap.appendChild(prevBtn);
+  fcWrap.appendChild(stage);
+  fcWrap.appendChild(nextBtn);
+  fcWrap.appendChild(metaBar);
+
+  const cards = steps.map(function(st, idx) {
+    const card = document.createElement("div");
+    card.className = "fc-card";
+    const match = findCatalogItem(st, lookup);
+    const poster = match && match.poster ? match.poster : "";
+    if (poster) {
+      const img = document.createElement("img");
+      img.src = poster; img.alt = st.title || ""; img.loading = "lazy";
+      card.appendChild(img);
+    } else {
+      const fb = document.createElement("div");
+      fb.className = "fc-fallback";
+      fb.textContent = st.title || "";
+      card.appendChild(fb);
+    }
+    const num = document.createElement("span");
+    num.className = "fc-num";
+    num.textContent = "#" + String(st.order || (idx + 1));
+    card.appendChild(num);
+    card.onclick = function() {
+      if (idx === activeIdx) {
+        if (onSelectTitle && idx !== curPageIdx && match) onSelectTitle(match.title);
+      } else {
+        setActive(idx, true);
+      }
+    };
+    stage.appendChild(card);
+    return { card: card, match: match };
+  });
+
+  let touchX = 0;
+  stage.addEventListener("touchstart", function(e){ touchX = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener("touchend", function(e){
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 35) setActive(activeIdx + (dx < 0 ? 1 : -1), true);
+  }, { passive: true });
+  prevBtn.onclick = function(){ setActive(activeIdx - 1, true); };
+  nextBtn.onclick = function(){ setActive(activeIdx + 1, true); };
+  openBtn.onclick = function(){
+    const m = cards[activeIdx] && cards[activeIdx].match;
+    if (onSelectTitle && m) onSelectTitle(m.title);
+  };
+
   const tl = document.createElement("div");
   tl.className = "guide-timeline";
   const btnWrap = document.createElement("div");
   btnWrap.style.cssText = "display:flex;gap:8px;margin-top:10px;justify-content:center;";
-  function paint() {
+
+  function paintCarousel() {
+    cards.forEach(function(item, idx) {
+      const off = idx - activeIdx;
+      const abs = Math.abs(off);
+      const c = item.card;
+      if (abs > 2) {
+        c.style.opacity = "0";
+        c.style.pointerEvents = "none";
+        c.style.transform = "translateX(" + (off < 0 ? -240 : 240) + "px) translateZ(-220px) scale(0.65)";
+        c.classList.remove("is-center");
+        return;
+      }
+      const tx = off * 88;
+      const tz = -abs * 75;
+      const ry = off * -26;
+      const sc = abs === 0 ? 1 : (abs === 1 ? 0.84 : 0.7);
+      c.style.opacity = abs === 0 ? "1" : (abs === 1 ? "0.78" : "0.42");
+      c.style.pointerEvents = "auto";
+      c.style.zIndex = String(10 - abs);
+      c.style.transform = "translateX(" + tx + "px) translateZ(" + tz + "px) rotateY(" + ry + "deg) scale(" + sc + ")";
+      c.classList.toggle("is-center", abs === 0);
+    });
+    const curSt = steps[activeIdx];
+    activeTitleEl.textContent = (curSt.order || (activeIdx + 1)) + ". " + (curSt.title || "");
+    const canOpen = Boolean(onSelectTitle && cards[activeIdx] && cards[activeIdx].match && activeIdx !== curPageIdx);
+    openBtn.style.display = canOpen ? "inline-block" : "none";
+    prevBtn.style.opacity = activeIdx > 0 ? "1" : "0.3";
+    nextBtn.style.opacity = activeIdx < steps.length - 1 ? "1" : "0.3";
+  }
+
+  function paintList() {
     tl.textContent = "";
     btnWrap.textContent = "";
     steps.slice(0, visibleCount).forEach(function(st, idx) {
-      const cur = seed ? isCurrentStep(st, seed) : false;
+      const isActive = idx === activeIdx;
+      const isCurPage = idx === curPageIdx;
       const row = document.createElement("div");
-      row.className = "guide-step" + (cur ? " is-current" : "");
+      row.className = "guide-step" + (isActive ? " is-current" : "");
       row.style.borderRadius = "10px";
-      if (cur) {
+      if (isActive) {
         row.style.background = "rgba(6,193,73,0.14)";
         row.style.border = "1px solid rgba(6,193,73,0.65)";
         row.style.padding = "8px 10px";
       } else {
+        row.style.border = "1px solid transparent";
         row.style.padding = "6px 10px";
       }
+      row.onclick = function() {
+        if (idx === activeIdx) {
+          const m = cards[idx] && cards[idx].match;
+          if (onSelectTitle && m && idx !== curPageIdx) onSelectTitle(m.title);
+        } else {
+          setActive(idx, false);
+        }
+      };
       const num = document.createElement("div");
       num.className = "guide-num";
       num.textContent = String(st.order || (idx + 1));
@@ -98,9 +253,9 @@ function renderWatchOrderUI(guide, seed) {
         epEl.style.cssText = "font-size:10px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);padding:1px 7px;border-radius:999px;white-space:nowrap;";
         top.appendChild(epEl);
       }
-      if (cur) {
+      if (isCurPage || isActive) {
         const cb = document.createElement("span");
-        cb.textContent = "CURRENT";
+        cb.textContent = isCurPage ? "CURRENT" : "SELECTED";
         cb.style.cssText = "margin-left:auto;font-size:10px;font-weight:700;color:#06c149;background:rgba(6,193,73,0.16);padding:2px 7px;border-radius:999px;white-space:nowrap;";
         top.appendChild(cb);
       }
@@ -116,7 +271,7 @@ function renderWatchOrderUI(guide, seed) {
       moreBtn.className = "guide-load-more";
       moreBtn.textContent = "Load More (" + remaining + " left)";
       moreBtn.style.cssText = "cursor:pointer;font-size:12px;font-weight:600;color:#e2e8f0;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);padding:6px 14px;border-radius:999px;";
-      moreBtn.onclick = function() { visibleCount = Math.min(steps.length, visibleCount + STEP_INC); paint(); };
+      moreBtn.onclick = function() { visibleCount = Math.min(steps.length, visibleCount + STEP_INC); paintList(); };
       btnWrap.appendChild(moreBtn);
     }
     if (visibleCount > INITIAL_LIMIT) {
@@ -125,18 +280,29 @@ function renderWatchOrderUI(guide, seed) {
       lessBtn.className = "guide-show-less";
       lessBtn.textContent = "Show Less";
       lessBtn.style.cssText = "cursor:pointer;font-size:12px;font-weight:600;color:#94a3b8;background:transparent;border:1px solid rgba(255,255,255,0.12);padding:6px 12px;border-radius:999px;";
-      lessBtn.onclick = function() { visibleCount = INITIAL_LIMIT; paint(); };
+      lessBtn.onclick = function() { visibleCount = INITIAL_LIMIT; paintList(); };
       btnWrap.appendChild(lessBtn);
     }
   }
+
+  function setActive(newIdx, expandIfHidden) {
+    const clamped = Math.max(0, Math.min(steps.length - 1, newIdx));
+    activeIdx = clamped;
+    if (expandIfHidden && activeIdx >= visibleCount) visibleCount = activeIdx + 1;
+    paintCarousel();
+    paintList();
+  }
+
+  bodyEl.appendChild(fcWrap);
   bodyEl.appendChild(tl);
   bodyEl.appendChild(btnWrap);
-  paint();
+  paintCarousel();
+  paintList();
 }
-export async function loadWatchOrderGuide(seed) {
+export async function loadWatchOrderGuide(seed, catalog, onSelectTitle) {
   if (!seed || !seed.title) return;
   const slug = slugifyTitle(seed.title + "_" + (seed.year || ""));
   const guides = await loadStaticGuides();
   const hit = guides && guides[slug];
-  renderWatchOrderUI(hit || { is_standalone: true, steps: [] }, seed);
+  renderWatchOrderUI(hit || { is_standalone: true, steps: [] }, seed, catalog, onSelectTitle);
 }
