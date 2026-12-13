@@ -49,9 +49,11 @@ let heroTimer = null;
 
 // Search & Filter state
 let searchQuery = "";
-let filterFormat = "all"; // all | movies | anime
-let filterSort = "default"; // default | newest | oldest | az
-let filterGenres = new Set();
+let _sf = {}; try { _sf = JSON.parse(localStorage.getItem('ww_saved_filters') || '{}') || {}; } catch(e) {}
+let filterFormat = _sf.format || 'all';
+let filterSort = _sf.sort || 'default';
+let filterGenres = new Set(Array.isArray(_sf.genres) ? _sf.genres : []);
+function _saveFilters(){ try { localStorage.setItem('ww_saved_filters', JSON.stringify({format:filterFormat,sort:filterSort,genres:Array.from(filterGenres)})); } catch(e){} }
 let draftFormat = "all";
 let draftSort = "default";
 let draftGenres = new Set();
@@ -514,19 +516,12 @@ function getFilteredSearchItems() {
     if (filterGenres.size > 0) {
         items = items.filter(m => {
             const cats = m.categories || [];
-            return Array.from(filterGenres).some(g => cats.includes(g));
+            return Array.from(filterGenres).every(g => cats.includes(g));
         });
     }
 
     if (searchQuery.trim()) {
-        const _rq=searchQuery.trim().toLowerCase(); const _al={comedey:'comedy',comady:'comedy',horor:'horror',romanc:'romance',romcom:'romance',scifi:'sci-fi','sci fi':'sci-fi',fantacy:'fantasy',triller:'thriller',thiller:'thriller'}; const q=_al[_rq]||_rq;
-        const exactMatch = catalogData.find(m => m.title.toLowerCase().includes(q));
-        const directMatches = items.filter(m =>
-            m.title.toLowerCase().includes(q) ||
-            (m.desc || "").toLowerCase().includes(q) ||
-            (m.tags || []).some(t => t.toLowerCase().includes(q)) ||
-            (m.categories || []).some(c => c.toLowerCase().includes(q))
-        );
+        const _rq=searchQuery.trim().toLowerCase(); const _al={comedey:'comedy',comady:'comedy',horor:'horror',romanc:'romance',romcom:'romance',scifi:'sci-fi','sci fi':'sci-fi',fantacy:'fantasy',fanatsy:'fantasy',triller:'thriller',thiller:'thriller'}; const _toks=_rq.split(/[\s,+&]+/).filter(t=>t&&!Object.is(t,'and')&&!Object.is(t,'with')).map(t=>_al[t]||t); const q=_al[_rq]||_rq; const exactMatch=catalogData.find(m=>m.title.toLowerCase().includes(q)); const directMatches=items.filter(m=>{ const hay=(m.title+' '+(m.desc||'')+' '+(m.tags||[]).join(' ')+' '+(m.categories||[]).join(' ')).toLowerCase(); return _toks.length>1 ? _toks.every(t=>hay.includes(t)) : hay.includes(q); });
         if (exactMatch && directMatches.length <= 3 && !hasActiveFilters()) {
             const related = items
                 .map(item => ({ item, score: scoreSimilarity(exactMatch, item) }))
@@ -737,6 +732,7 @@ export function applyFilters() {
     filterSort = draftSort;
     filterGenres = new Set(draftGenres);
     visibleLimit = PAGE_SIZE;
+    _saveFilters();
     closeFilterModal();
     renderDiscoverGrid();
 }
@@ -928,6 +924,6 @@ window._askTitleAI = (title, presetPrompt) => {
     askInlineTitleAI(title, item ? item.year : '', item ? item.is_movie : false, presetPrompt, item, catalogData);
 };
 
-export function removeActiveFilter(type,val){ if(Object.is(type,'format')) filterFormat='all'; else if(Object.is(type,'sort')) filterSort='default'; else if(Object.is(type,'genre')) filterGenres.delete(val); visibleLimit=PAGE_SIZE; renderDiscoverGrid(); }
+export function removeActiveFilter(type,val){ if(Object.is(type,'format')) filterFormat='all'; else if(Object.is(type,'sort')) filterSort='default'; else if(Object.is(type,'genre')) filterGenres.delete(val); _saveFilters(); visibleLimit=PAGE_SIZE; renderDiscoverGrid(); }
 if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiveFilter; }
 (function _initDetailSwipe(){ if(Object.is(typeof document,'undefined')) return; let sx=0,sy=0; document.addEventListener('touchstart',e=>{ const d=document.getElementById('discover-detail'); if(!d||Object.is(d.style.display,'none')||!d.contains(e.target)) return; sx=e.touches[0].clientX; sy=e.touches[0].clientY; },{passive:true}); document.addEventListener('touchend',e=>{ const d=document.getElementById('discover-detail'); if(!d||Object.is(d.style.display,'none')||!activeDetailSeed||!_lastBrowseList.length) return; const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy; if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.4) return; const idx=_lastBrowseList.findIndex(m=>m&&m.title&&Object.is(m.title.toLowerCase(),activeDetailSeed.title.toLowerCase())); if(idx<0) return; const ni=dx<0?idx+1:idx-1; if(ni>=0&&ni<_lastBrowseList.length) showSimilarTo(_lastBrowseList[ni].title); },{passive:true}); })();
