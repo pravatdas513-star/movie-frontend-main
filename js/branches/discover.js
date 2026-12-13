@@ -141,11 +141,16 @@ function getSimilarItems(seed) {
 /* =========================================
    HERO CAROUSEL
 ========================================= */
+function _getTastePref(){ try{ return localStorage.getItem('ww_taste_pref') || ''; }catch(e){ return ''; } }
+function _matchesTastePref(m){ const p=_getTastePref(); if(Object.is(p,'anime')) return m && Object.is(m.is_movie,false); if(Object.is(p,'movies')) return m && Object.is(m.is_movie,true); return true; }
+function _maybeShowTasteModal(){ if(Object.is(typeof document,'undefined') || _getTastePref() || document.getElementById('ww-taste-modal')) return; const el=document.createElement('div'); el.id='ww-taste-modal'; el.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,10,12,0.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);'; el.innerHTML='<div style="width:100%;max-width:340px;background:#14171c;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:24px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.6);"><div style="font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;">What'+chr(39)+'s your vibe?</div><div style="font-size:13px;color:#9aa4b2;margin-bottom:18px;line-height:1.4;">Pick what you love most - we'+chr(39)+'ll tune your feed right away.</div><div style="display:flex;flex-direction:column;gap:10px;"><button type="button" onclick="window.setTastePref('+chr(39)+'anime'+chr(39)+')" style="padding:13px 16px;border-radius:12px;border:1px solid rgba(6,193,73,0.45);background:rgba(6,193,73,0.12);color:#fff;font-size:15px;font-weight:600;cursor:pointer;">Anime <span style="display:block;font-size:11px;font-weight:400;color:#a8b3c2;margin-top:2px;">Series &amp; animated films</span></button><button type="button" onclick="window.setTastePref('+chr(39)+'movies'+chr(39)+')" style="padding:13px 16px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#fff;font-size:15px;font-weight:600;cursor:pointer;">Movies <span style="display:block;font-size:11px;font-weight:400;color:#a8b3c2;margin-top:2px;">Live-action cinema</span></button><button type="button" onclick="window.setTastePref('+chr(39)+'both'+chr(39)+')" style="padding:13px 16px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#fff;font-size:15px;font-weight:600;cursor:pointer;">Both <span style="display:block;font-size:11px;font-weight:400;color:#a8b3c2;margin-top:2px;">Best of both worlds</span></button></div></div>'; document.body.appendChild(el); }
+export function setTastePref(pref){ try{ localStorage.setItem('ww_taste_pref', pref); }catch(e){} const m=document.getElementById('ww-taste-modal'); if(m) m.remove(); heroItems=[]; heroIndex=0; renderHeroCarousel(); renderHomeShelves(); }
+if(!Object.is(typeof window,'undefined')){ window.setTastePref=setTastePref; }
 function pickHeroSpotlight() {
-    const withPosters = catalogData.filter(m => m && m.poster);
+    const withPosters = catalogData.filter(m => m && m.poster).filter(_matchesTastePref);
     if (withPosters.length === 0) return [];
     const profile = computePsychProfile(catalogData);
-    applyPsychTheme(profile);
+    applyPsychTheme(profile); _maybeShowTasteModal();
     if (profile.hasSignals) {
         const state = getVaultState();
         const watchedSet = new Set((state.checkedMovies || []).map(t => t.toLowerCase()));
@@ -311,7 +316,7 @@ export function renderHomeShelves() {
     let psychShelfHtml = '';
     if (profile.hasSignals) {
         const psychItems = catalogData
-            .filter(m => m && m.poster && !watchedSet.has(m.title.toLowerCase()))
+            .filter(m => m && m.poster && _matchesTastePref(m) && !watchedSet.has(m.title.toLowerCase()))
             .map(m => ({ m, s: scoreItemForProfile(m, profile) }))
             .filter(x => x.s > 0)
             .sort((a, b) => b.s - a.s)
@@ -333,7 +338,7 @@ export function renderHomeShelves() {
 
     const orderedShelves = rankShelvesForProfile(SHELVES, profile);
     const html = psychShelfHtml + orderedShelves.map(shelf => {
-        const items = catalogData.filter(shelf.filter).slice(0, 15);
+        const items = catalogData.filter(m => _matchesTastePref(m) && shelf.filter(m)).slice(0, 15);
         if (items.length === 0) return '';
 
         return `
