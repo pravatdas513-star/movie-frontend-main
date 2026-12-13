@@ -105,8 +105,17 @@ export function recordPsychInteraction(item, weight = 1) {
 }
 
 function getTextBlob(item) {
-    const cats = Array.isArray(item.categories) ? item.categories.join(' ') : '';
-    return `${cats} ${item.desc || ''} ${item.title || ''}`.toLowerCase();
+  const sp=String.fromCharCode(32);
+  const cats=Array.isArray(item.categories)?item.categories.join(sp):String();
+  const tags=Array.isArray(item.tags)?item.tags.join(sp):String();
+  return [cats,tags,item.desc||String(),item.title||String()].join(sp).toLowerCase();
+}
+function getArchetypeForItem(item) {
+  if(!item) return null;
+  const blob=getTextBlob(item);
+  let bestId=null,bestScore=0;
+  Object.values(ARCHETYPES).forEach(arch=>{let sc=0;arch.keywords.forEach(kw=>{if(blob.includes(kw)) sc+=1;});if(sc>bestScore){bestScore=sc;bestId=arch.id;}});
+  return bestId?ARCHETYPES[bestId]:null;
 }
 
 export function computePsychProfile(catalogData) {
@@ -187,23 +196,22 @@ export function computePsychProfile(catalogData) {
         if (bestScore > 0) dominant = ARCHETYPES[bestId];
     }
 
-    return {
-        hasSignals: signalCount >= 1,
-        signalCount,
-        dominant,
-        scores,
-        catWeights,
-        preferAnime: animeWeight >= movieWeight
-    };
+  let activeThemeArchetype=dominant;
+  if(log.clicks.length>0){
+    const latest=log.clicks[0];
+    const full=byTitle.get(String(latest.title||String()).toLowerCase())||{title:latest.title,categories:latest.cats,is_movie:latest.is_movie,year:latest.year};
+    const la=getArchetypeForItem(full);
+    if(la) activeThemeArchetype=la;
+  }
+  return {hasSignals:signalCount>=1,signalCount,dominant,activeThemeArchetype,scores,catWeights,preferAnime:animeWeight>=movieWeight};
 }
 
 export function applyPsychTheme(profile) {
-    if (!profile || !profile.dominant || !profile.dominant.theme) return;
-    const root = document.documentElement;
-    Object.entries(profile.dominant.theme).forEach(([k, v]) => {
-        root.style.setProperty(k, v);
-    });
-    root.dataset.psychArchetype = profile.dominant.id;
+  const target=(profile&&(profile.activeThemeArchetype||profile.dominant))||null;
+  if(!target||!target.theme) return;
+  const root=document.documentElement;
+  Object.entries(target.theme).forEach(([k,v])=>root.style.setProperty(k,v));
+  root.dataset.psychArchetype=target.id;
 }
 
 export function scoreItemForProfile(item, profile) {
