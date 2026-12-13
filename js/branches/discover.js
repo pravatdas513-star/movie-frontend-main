@@ -826,13 +826,13 @@ function renderDetailOverlay(seed) {
         </div>
 
         <div class="detail-body-wrap">
-            <div class="wtw-card">
-                <div class="wtw-head">
-                    <span class="wtw-title">📺 Where to Watch</span>
-                    <span class="wtw-region" id="whereToWatchRegion">Checking...</span>
+            <div class="guide-card">
+                <div class="guide-head">
+                    <span class="guide-title">🧭 Watch Order & Start Guide</span>
+                    <span class="guide-badge" id="watchOrderBadge">Checking...</span>
                 </div>
-                <div id="whereToWatchBody" class="wtw-body">
-                    <span class="wtw-loading">Finding legal streaming platforms...</span>
+                <div id="watchOrderBody" class="guide-body">
+                    <span class="guide-loading">Mapping where to start & watch order...</span>
                 </div>
             </div>
 
@@ -844,13 +844,13 @@ function renderDetailOverlay(seed) {
                 <p class="story-card-text">${escapeHtml(seed.desc && seed.desc.trim() ? seed.desc : 'No synopsis cached yet — tap Full Story above for an instant AI breakdown.')}</p>
             </div>
 
-            <div class="guide-card">
-                <div class="guide-head">
-                    <span class="guide-title">🧭 Watch Order & Start Guide</span>
-                    <span class="guide-badge" id="watchOrderBadge">Checking...</span>
+            <div class="wtw-card">
+                <div class="wtw-head">
+                    <span class="wtw-title">📺 Where to Watch</span>
+                    <span class="wtw-region" id="whereToWatchRegion">Checking...</span>
                 </div>
-                <div id="watchOrderBody" class="guide-body">
-                    <span class="guide-loading">Mapping where to start & watch order...</span>
+                <div id="whereToWatchBody" class="wtw-body">
+                    <span class="wtw-loading">Finding legal streaming platforms...</span>
                 </div>
             </div>
 
