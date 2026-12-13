@@ -197,7 +197,7 @@ export function renderHeroCarousel() {
         const trailerUrl = getTrailerUrl(m);
 
         return `
-            <div class="hero-slide ${idx === heroIndex ? 'active' : ''}" onclick="showSimilarTo('${safeTitle}')">
+            <div class="hero-slide ${idx === heroIndex ? 'active' : ''}" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
                 <img class="hero-bg-img" src="${escapeAttr(m.poster)}" alt="${safeTitle}">
                 <div class="hero-gradient"></div>
                 <div class="hero-content">
@@ -283,7 +283,7 @@ function renderPosterCard(m, watchedSet, extraClass = "shelf-card") {
     const typeClass = m.is_movie ? "movie-badge" : "";
 
     return `
-        <div class="${extraClass}" onclick="showSimilarTo('${safeTitle}')">
+        <div class="${extraClass}" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
             <div class="poster-frame">
                 <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
                 <span class="poster-badge-tl ${typeClass}">${typeLabel}</span>
@@ -393,7 +393,7 @@ function renderSeeAllContent() {
             const isSaved = savedSet.has(m.title.toLowerCase());
             const typeLabel = m.is_movie ? "Movie" : "Anime";
             return `
-                <div class="ranked-row" onclick="showSimilarTo('${safeTitle}')">
+                <div class="ranked-row" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
                     <div class="ranked-poster-wrap">
                         <div class="poster-frame">
                             <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
@@ -485,7 +485,7 @@ function renderTopSearches() {
     listEl.innerHTML = picks.map(m => {
         const safeTitle = escapeAttr(m.title);
         return `
-            <div class="top-search-row" onclick="showSimilarTo('${safeTitle}')">
+            <div class="top-search-row" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
                 <div class="top-search-thumb">
                     <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
                 </div>
