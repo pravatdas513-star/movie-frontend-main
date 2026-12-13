@@ -23,3 +23,62 @@ export function scoreItemForProfile(item, profile){ if(!item||!profile||!profile
 export function rankShelvesForProfile(shelves, profile){ if(!profile||!profile.hasSignals) return shelves; const domKeywords=profile.dominant.keywords; return [...shelves].sort((a,b)=>{ const aText=(a.id+' '+a.title).toLowerCase(); const bText=(b.id+' '+b.title).toLowerCase(); const aScore=domKeywords.reduce((acc,kw)=>acc+(aText.includes(kw)?2:0),0); const bScore=domKeywords.reduce((acc,kw)=>acc+(bText.includes(kw)?2:0),0); return bScore-aScore; }); }
 
 export function getItemAccentColor(item){ const a=getArchetypeForItem(item); return (a&&a.theme&&a.theme['--green'])||'#06c149'; }
+
+const _posterCache = new Map();
+function _rgbToHsl(r,g,b){ r/=255; g/=255; b/=255; const max=Math.max(r,g,b), min=Math.min(r,g,b); let h=0, s=0, l=(max+min)/2; if(max!min){ const d=max-min; s=l>0.5?d/(2-max-min):d/(max+min); if(max=r) h=(g-b)/d+(g<b?6:0); else if(max=g) h=(b-r)/d+2; else h=(r-g)/d+4; h*=60; } return [h,s,l]; }
+function _hslToHex(h,s,l){ const c=(1-Math.abs(2l-1))s, x=c(1-Math.abs((h/60)%2-1)), m=l-c/2; let r=0,g=0,b=0; if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;} else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;} const toH=v=>Math.round((v+m)255).toString(16).padStart(2,'0'); return '#'+toH(r)+toH(g)+toH(b); }
+function _isHorror(item){ if(!item) return false; const blob=[].concat(item.categories||[],item.tags||[],[item.title||'']).join(' ').toLowerCase(); return ['horror','ghost','paranormal','occult','vampire','demon','slasher','haunted','exorcist','zombie'].some(k=>blob.includes(k)); }
+function _buildTheme(h,s,l){ const cs=Math.max(0.40,Math.min(0.86,s)), cl=Math.max(0.45,Math.min(0.60,l)), bs=Math.min(cs0.42,0.32); const acc=_hslToHex(h,cs,cl), hov=_hslToHex(h,cs,Math.min(cl+0.08,0.72)); return { '--bg':_hslToHex(h,bs,0.06), '--bg-elevated':_hslToHex(h,bs,0.10), '--bg-surface':_hslToHex(h,bs,0.15), '--green':acc, '--green-hover':hov, '--green-soft':'hsla('+Math.round(h)+','+Math.round(cs100)+'%,'+Math.round(cl100)+'%,0.18)' }; }
+export function extractPosterTheme(url, item){
+  if(!url) return Promise.resolve(null);
+  if(_posterCache.has(url)) return Promise.resolve(_posterCache.get(url));
+  return new Promise(res=>{
+    const img=new Image(); img.crossOrigin='anonymous';
+    img.onload=()=>{
+      try{
+        const cv=document.createElement('canvas'); cv.width=24; cv.height=24;
+        const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0,24,24);
+        const data=ctx.getImageData(0,0,24,24).data;
+        const buckets=Array.from({length:24},()=>({w:0,r:0,g:0,b:0}));
+        let totalW=0;
+        for(let i=0;i<data.length;i+=4){
+          if(data[i+3]<128) continue;
+          const [h,s,l]=_rgbToHsl(data[i],data[i+1],data[i+2]);
+          if(l<0.14||l>0.88||s<0.18) continue;
+          const w=s(1-Math.abs(l-0.5)*1.4);
+          if(w<=0.05) continue;
+          const bi=Math.floor(h/15)%24;
+          buckets[bi].w+=w; buckets[bi].r+=data[i]*w; buckets[bi].g+=data[i+1]*w; buckets[bi].b+=data[i+2]*w; totalW+=w;
+        }
+        if(totalW<8){
+          const t=_isHorror(item)?ARCHETYPES.occult_crimson.theme:null;
+          _posterCache.set(url,t); return res(t);
+        }
+        let best=buckets[0]; for(const bk of buckets){ if(bk.w>best.w) best=bk; }
+        const [bh,bs,bl]=_rgbToHsl(best.r/best.w,best.g/best.w,best.b/best.w);
+        const theme=_buildTheme(bh,bs,bl);
+        _posterCache.set(url,theme); res(theme);
+      }catch{ _posterCache.set(url,null); res(null); }
+    };
+    img.onerror=()=>{ _posterCache.set(url,null); res(null); };
+    img.src=url;
+  });
+}
+export function applyPosterTheme(item){
+  if(!item||!item.poster) return;
+  extractPosterTheme(item.poster,item).then(theme=>{
+    if(!theme) return;
+    const root=document.documentElement;
+    Object.entries(theme).forEach(([k,v])=>root.style.setProperty(k,v));
+  });
+}
+function _hydrateBadge(el){
+  const url=el.getAttribute('data-poster');
+  if(!url||el.dataset.posterHydrated) return;
+  el.dataset.posterHydrated='1';
+  extractPosterTheme(url,null).then(t=>{ if(t&&t['--green']) el.style.background=t['--green']; });
+}
+if(typeof document!'undefined'){
+  const scan=root=>root.querySelectorAll&&root.querySelectorAll('.poster-badge-tl[data-poster]').forEach(_hydrateBadge);
+  new MutationObserver(muts=>muts.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ if(n.matches&&n.matches('.poster-badge-tl[data-poster]')) _hydrateBadge(n); scan(n); } }))).observe(document.documentElement,{childList:true,subtree:true});
+}

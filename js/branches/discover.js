@@ -2,7 +2,7 @@
 import { loadTitleMedia } from './titleMedia.js';
 import { loadWatchOrderGuide } from './titleGuide.js';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
-import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor } from './psychMap.js';
+import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor, applyPosterTheme } from './psychMap.js';
 import { getVaultState } from './storage.js';
 import { registerCatalogPosters } from './posters.js';
 
@@ -286,7 +286,7 @@ function renderPosterCard(m, watchedSet, extraClass = "shelf-card") {
         <div class="${extraClass}" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
             <div class="poster-frame">
                 <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
-                <span class="poster-badge-tl ${typeClass}" style="background:${getItemAccentColor(m)}">${typeLabel}</span>
+                <span class="poster-badge-tl ${typeClass}" style="background:${getItemAccentColor(m)}" data-poster="${escapeAttr(m.poster || '')}">${typeLabel}</span>
                 ${isWatched ? '<span class="poster-badge-seen">✓</span>' : ''}
                 ${m.year ? `<span class="poster-badge-bl">${escapeHtml(String(m.year))}</span>` : ''}
             </div>
@@ -397,7 +397,7 @@ function renderSeeAllContent() {
                     <div class="ranked-poster-wrap">
                         <div class="poster-frame">
                             <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
-                            <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}">${typeLabel}</span>
+                            <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}" data-poster="${escapeAttr(m.poster || '')}">${typeLabel}</span>
                         </div>
                         <span class="ranked-number">${idx + 1}</span>
                     </div>
@@ -750,7 +750,7 @@ export function applyFilters() {
 ========================================= */
 export function showSimilarTo(title) {
     const _clicked = catalogData.find(m => m && m.title && m.title.toLowerCase() === String(title || '').toLowerCase());
-    if (_clicked) { recordPsychInteraction(_clicked, 1.5); applyPsychTheme(computePsychProfile(catalogData)); heroItems = []; renderHeroCarousel(); renderHomeShelves(); }
+    if (_clicked) { recordPsychInteraction(_clicked, 1.5); applyPsychTheme(computePsychProfile(catalogData)); applyPosterTheme(_clicked); heroItems = []; renderHeroCarousel(); renderHomeShelves(); }
     const seed = catalogData.find(m => m.title.toLowerCase() === (title || "").toLowerCase());
     if (!seed) return;
     activeDetailSeed = seed;

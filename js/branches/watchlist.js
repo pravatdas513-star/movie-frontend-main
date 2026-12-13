@@ -103,7 +103,7 @@ export function renderWatchlistDrawer() {
             <div class="grid-poster-card" onclick="${clickAction}">
                 <div class="poster-frame">
                     ${posterHtml}
-                    <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}">${typeLabel}</span>
+                    <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}" data-poster="${escapeAttr(m.poster || '')}">${typeLabel}</span>
                     ${m.status === 'watched' ? '<span class="poster-badge-seen">✓</span>' : ''}
                     ${m.year ? `<span class="poster-badge-bl">${escapeHtml(String(m.year))}</span>` : ''}
                 </div>
