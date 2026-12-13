@@ -516,12 +516,13 @@ function getFilteredSearchItems() {
     if (filterGenres.size > 0) {
         items = items.filter(m => {
             const cats = m.categories || [];
-            return Array.from(filterGenres).every(g => cats.includes(g));
+            return Array.from(filterGenres).some(g => cats.includes(g));
         });
+        if (filterGenres.size > 1) { const _fg = Array.from(filterGenres); items.sort((a,b) => _fg.filter(g => (b.categories||[]).includes(g)).length - _fg.filter(g => (a.categories||[]).includes(g)).length); }
     }
 
     if (searchQuery.trim()) {
-        const _rq=searchQuery.trim().toLowerCase(); const _al={comedey:'comedy',comady:'comedy',horor:'horror',romanc:'romance',romcom:'romance',scifi:'sci-fi','sci fi':'sci-fi',fantacy:'fantasy',fanatsy:'fantasy',triller:'thriller',thiller:'thriller'}; const _toks=_rq.split(/[\s,+&]+/).filter(t=>t&&!Object.is(t,'and')&&!Object.is(t,'with')).map(t=>_al[t]||t); const q=_al[_rq]||_rq; const exactMatch=catalogData.find(m=>m.title.toLowerCase().includes(q)); const directMatches=items.filter(m=>{ const hay=(m.title+' '+(m.desc||'')+' '+(m.tags||[]).join(' ')+' '+(m.categories||[]).join(' ')).toLowerCase(); return _toks.length>1 ? _toks.every(t=>hay.includes(t)) : hay.includes(q); });
+        const _rq=searchQuery.trim().toLowerCase(); const _al={comedey:'comedy',comady:'comedy',horor:'horror',romanc:'romance',romcom:'romance',scifi:'sci-fi','sci fi':'sci-fi',fantacy:'fantasy',fanatsy:'fantasy',triller:'thriller',thiller:'thriller'}; const _toks=_rq.split(/[\s,+&]+/).filter(t=>t&&!Object.is(t,'and')&&!Object.is(t,'with')).map(t=>_al[t]||t); const q=_al[_rq]||_rq; const exactMatch=catalogData.find(m=>m.title.toLowerCase().includes(q)); const directMatches=items.filter(m=>{ const hay=(m.title+' '+(m.desc||'')+' '+(m.tags||[]).join(' ')+' '+(m.categories||[]).join(' ')).toLowerCase(); return _toks.length>1 ? _toks.some(t=>hay.includes(t)) : hay.includes(q); }); if(_toks.length>1){ const _sc=m=>{ const h=(m.title+' '+(m.desc||'')+' '+(m.tags||[]).join(' ')+' '+(m.categories||[]).join(' ')).toLowerCase(); return _toks.filter(t=>h.includes(t)).length; }; directMatches.sort((a,b)=>_sc(b)-_sc(a)); }
         if (exactMatch && directMatches.length <= 3 && !hasActiveFilters()) {
             const related = items
                 .map(item => ({ item, score: scoreSimilarity(exactMatch, item) }))
