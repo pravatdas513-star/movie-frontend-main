@@ -576,7 +576,7 @@ export function renderDiscoverGrid() {
     if (resultsWrap) resultsWrap.style.display = 'block';
     if (!grid) return;
 
-    if (summaryEl) { const pills=[]; if(!Object.is(filterFormat,'all')) pills.push({label:Object.is(filterFormat,'movies')?'Movies':'Anime',type:'format',val:}); if(!Object.is(filterSort,'default')) pills.push({label:'Sort: '+filterSort,type:'sort',val:}); filterGenres.forEach(g=>pills.push({label:g,type:'genre',val:g})); summaryEl.innerHTML=pills.map(p=>'<span class="active-filter-tag" data-ftype="'+p.type+'" data-fval="'+escapeAttr(p.val)+'" onclick="removeActiveFilter(this.dataset.ftype,this.dataset.fval)" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">'+escapeHtml(p.label)+' <span style="font-weight:700;opacity:0.85;">&times;</span></span>').join(''); }
+    if (summaryEl) { const pills=[]; if(!Object.is(filterFormat,'all')) pills.push({label:Object.is(filterFormat,'movies')?'Movies':'Anime',type:'format',val:''}); if(!Object.is(filterSort,'default')) pills.push({label:'Sort: '+filterSort,type:'sort',val:''}); filterGenres.forEach(g=>pills.push({label:g,type:'genre',val:g})); summaryEl.innerHTML=pills.map(p=>'<span class="active-filter-tag" data-ftype="'+p.type+'" data-fval="'+escapeAttr(p.val)+'" onclick="removeActiveFilter(this.dataset.ftype,this.dataset.fval)" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">'+escapeHtml(p.label)+' <span style="font-weight:700;opacity:0.85;">&times;</span></span>').join(''); }
 
     const allItems = getFilteredSearchItems();
     const state = getVaultState();
