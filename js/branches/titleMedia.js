@@ -1,175 +1,19 @@
-// Branch: Universal Direct Trailer + Strict Static Legal Where-to-Watch (Cached in Firebase)
-import { CONFIG } from '../config.js';
-
-const MEDIA_API_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, '/api/media');
-const TRAILER_REDIRECT_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, '/api/trailer');
-const CACHE_VERSION = 2;
-
-function slugifyTitle(title) {
-    return String(title || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '')
-        .slice(0, 90) || 'untitled';
-}
-
-function getFirestoreDb() {
-    try {
-        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && firebase.firestore) {
-            return firebase.firestore();
-        }
-    } catch {}
-    return null;
-}
-
-function escapeHtml(str) {
-    return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
-function buildDirectTrailerUrl(title, year, videoId) {
-    if (videoId) {
-        return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
-    }
-    return `${TRAILER_REDIRECT_BASE}?title=${encodeURIComponent(title || '')}&year=${encodeURIComponent(year || '')}`;
-}
-
-function renderProvidersUI(providers, country) {
-    const bodyEl = document.getElementById('whereToWatchBody');
-    const regionEl = document.getElementById('whereToWatchRegion');
-    if (!bodyEl) return;
-
-    const freeItems = (providers && providers.free) || [];
-    const paidRaw = [
-        ...((providers && providers.stream) || []),
-        ...((providers && providers.rent) || []),
-        ...((providers && providers.buy) || [])
-    ];
-
-    const seen = new Set();
-    const list = [];
-
-    freeItems.forEach(p => {
-        const name = String(p.name || '').trim();
-        if (!name || seen.has(name.toLowerCase())) return;
-        seen.add(name.toLowerCase());
-        list.push({ name, isFree: true });
-    });
-
-    paidRaw.forEach(p => {
-        const name = String(p.name || '').trim();
-        if (!name || seen.has(name.toLowerCase())) return;
-        seen.add(name.toLowerCase());
-        list.push({ name, isFree: false });
-    });
-
-    if (!list.length) {
-        if (regionEl) regionEl.textContent = 'Not sure';
-        bodyEl.innerHTML = `<span class="wtw-empty">Not sure where this is streaming legally right now — we'd rather be honest than send you to the wrong place!</span>`;
-        return;
-    }
-
-    if (regionEl && country) {
-        regionEl.textContent = country === 'IN' ? 'India' : country;
-    }
-
-    bodyEl.innerHTML = `
-        <div class="wtw-static-list">
-            ${list.map(item => `
-                <div class="wtw-static-pill">
-                    <span class="wtw-platform-name">${escapeHtml(item.name)}</span>
-                    <span class="wtw-price-mark ${item.isFree ? 'wtw-mark-free' : 'wtw-mark-paid'}">${item.isFree ? 'FREE' : 'PAID'}</span>
-                </div>
-            `).join('')}
-        </div>
-    `;
-}
-
-export async function loadTitleMedia(seed) {
-    if (!seed || !seed.title) return;
-    const slug = slugifyTitle(seed.title + '_' + (seed.year || ''));
-    const db = getFirestoreDb();
-
-    let resolvedId = seed.trailer_id || '';
-
-    const btn = document.getElementById('detailTrailerBtn');
-    if (btn) {
-        btn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const targetUrl = buildDirectTrailerUrl(seed.title, seed.year || '', resolvedId);
-            window.open(targetUrl, '_blank', 'noopener');
-        };
-    }
-
-    // 1. Check Firebase v2 cache first
-    if (db) {
-        try {
-            const snap = await db.collection('title_media').doc(slug).get();
-            if (snap.exists) {
-                const cached = snap.data() || {};
-                const ageMs = Date.now() - Number(cached.updatedAt || 0);
-                if (cached.v === CACHE_VERSION && ageMs < 1000 * 60 * 60 * 24 * 7) {
-                    if (cached.trailer_id) {
-                        resolvedId = cached.trailer_id;
-                        seed.trailer_id = cached.trailer_id;
-                    }
-                    if (cached.providers) {
-                        renderProvidersUI(cached.providers, cached.country || 'IN');
-                        if (resolvedId) return;
-                    }
-                }
-            }
-        } catch (e) {
-            console.log('title_media cache skip:', e);
-        }
-    }
-
-    // 2. Fetch live from backend /api/media
-    try {
-        const needTrailer = resolvedId ? '0' : '1';
-        const url = `${MEDIA_API_BASE}?title=${encodeURIComponent(seed.title)}&year=${encodeURIComponent(seed.year || '')}&country=IN&need_trailer=${needTrailer}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('media api status ' + res.status);
-        const data = await res.json();
-
-        if (!resolvedId && data.trailer_id) {
-            resolvedId = data.trailer_id;
-            seed.trailer_id = data.trailer_id;
-        }
-        renderProvidersUI(data.providers || {}, data.country || 'IN');
-
-        // 3. Save to Firebase v2 cache
-        if (db) {
-            db.collection('title_media').doc(slug).set({
-                v: CACHE_VERSION,
-                title: seed.title,
-                trailer_id: resolvedId,
-                providers: data.providers || {},
-                country: data.country || 'IN',
-                updatedAt: Date.now()
-            }, { merge: true }).catch(() => {});
-        }
-    } catch (e) {
-        const bodyEl = document.getElementById('whereToWatchBody');
-        const regionEl = document.getElementById('whereToWatchRegion');
-        if (regionEl) regionEl.textContent = 'Not sure';
-        if (bodyEl) {
-            bodyEl.innerHTML = `<span class="wtw-empty">Not sure where this is streaming legally right now — reopen in a moment.</span>`;
-        }
-    }
-}
-
-// Global direct-play handler for Home Hero & Card Trailer buttons (zero about:blank!)
-window.playDirectTrailer = function(btn) {
-    if (!btn) return;
-    const title = (btn.dataset.title || '').trim();
-    const year = (btn.dataset.year || '').trim();
-    const existingId = (btn.dataset.trailerid || '').trim();
-    if (!title) return;
-    const targetUrl = buildDirectTrailerUrl(title, year, existingId);
-    window.open(targetUrl, '_blank', 'noopener');
-};
+import { CONFIG } from "../config.js";
+const WTW_EDGE_API = "/api/wtw";
+const TRAILER_REDIRECT_BASE = CONFIG.BACKEND_URL.replace(/\/api\/chat\/?$/, "/api/trailer");
+const CACHE_VERSION = 3;
+const COOLDOWN_MS = 86400000;
+let staticWtwPromise = null;
+function loadStaticWtw() { if (!staticWtwPromise) { staticWtwPromise = fetch("./data/wtw.json").then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }); } return staticWtwPromise; }
+function slugifyTitle(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "untitled"; }
+function getFirestoreDb() { try { if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && firebase.firestore) return firebase.firestore(); } catch (e) {} return null; }
+function buildDirectTrailerUrl(t, y, id) { if (id) return "https://www.youtube.com/watch?v=" + encodeURIComponent(id); return TRAILER_REDIRECT_BASE + "?title=" + encodeURIComponent(t || "") + "&year=" + encodeURIComponent(y || ""); }
+function getLocalCache(slug) { try { const raw = localStorage.getItem("wtw_v3_" + slug); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+function setLocalCache(slug, data) { try { localStorage.setItem("wtw_v3_" + slug, JSON.stringify(data)); } catch (e) {} }
+function parseStaticEntry(e) { if (!Array.isArray(e)) return null; return { country: e[0] || "IN", providers: { free: (e[1] || []).map(function(n){ return { name: n }; }), stream: (e[2] || []).map(function(n){ return { name: n }; }) }, updatedAt: 0 }; }
+function normalizeList(p) { const free = (p && p.free) || []; const paid = [].concat((p && p.stream) || [], (p && p.rent) || [], (p && p.buy) || []); const seen = new Set(), list = []; free.forEach(function(x){ const n = String((x && x.name) || x || "").trim(); if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ name: n, isFree: true }); } }); paid.forEach(function(x){ const n = String((x && x.name) || x || "").trim(); if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); list.push({ name: n, isFree: false }); } }); return list; }
+async function fetchLiveWtw(seed, slug, db) { const url = WTW_EDGE_API + "?title=" + encodeURIComponent(seed.title) + "&year=" + encodeURIComponent(seed.year || "") + "&country=IN"; const res = await fetch(url); if (!res.ok) throw new Error("wtw " + res.status); const data = await res.json(); const rec = { v: CACHE_VERSION, title: seed.title, providers: data.providers || { free: [], stream: [] }, country: data.country || "IN", updatedAt: Date.now() }; setLocalCache(slug, rec); if (db) db.collection("title_media").doc(slug).set(rec, { merge: true }).catch(function(){}); return rec; }
+function renderCheckButton(seed, slug, db) { const bodyEl = document.getElementById("whereToWatchBody"); const regionEl = document.getElementById("whereToWatchRegion"); if (!bodyEl) return; if (regionEl) regionEl.textContent = "India"; bodyEl.textContent = ""; const b = document.createElement("button"); b.type = "button"; b.className = "wtw-check-btn"; b.textContent = "\u25B6 Check Where to Watch"; b.onclick = async function() { b.disabled = true; b.textContent = "Checking..."; try { const rec = await fetchLiveWtw(seed, slug, db); renderProvidersUI(rec.providers, rec.country, rec.updatedAt, seed, slug, db); } catch (e) { b.disabled = false; b.textContent = "\u25B6 Try Again"; } }; bodyEl.appendChild(b); }
+function renderProvidersUI(providers, country, updatedAt, seed, slug, db) { const bodyEl = document.getElementById("whereToWatchBody"); const regionEl = document.getElementById("whereToWatchRegion"); if (!bodyEl) return; bodyEl.textContent = ""; const list = normalizeList(providers); const inCd = Boolean(updatedAt && (Date.now() - Number(updatedAt) < COOLDOWN_MS)); if (!list.length) { if (regionEl) regionEl.textContent = "Not sure"; const emp = document.createElement("span"); emp.className = "wtw-empty"; emp.textContent = "Not sure where this is streaming legally right now - we would rather be honest than send you to the wrong place!"; bodyEl.appendChild(emp); } else { if (regionEl && country) regionEl.textContent = country === "IN" ? "India" : country; const wrap = document.createElement("div"); wrap.className = "wtw-static-list"; list.forEach(function(item){ const pill = document.createElement("div"); pill.className = "wtw-static-pill"; const nm = document.createElement("span"); nm.className = "wtw-platform-name"; nm.textContent = item.name; const mk = document.createElement("span"); mk.className = "wtw-price-mark " + (item.isFree ? "wtw-mark-free" : "wtw-mark-paid"); mk.textContent = item.isFree ? "FREE" : "PAID"; pill.appendChild(nm); pill.appendChild(mk); wrap.appendChild(pill); }); bodyEl.appendChild(wrap); } const foot = document.createElement("div"); foot.className = "wtw-footer"; const note = document.createElement("span"); note.className = "wtw-note"; note.textContent = "Streaming availability can change over time. Only click refresh if a site above no longer has this movie, series, or anime."; const rb = document.createElement("button"); rb.type = "button"; rb.className = "wtw-refresh-btn"; rb.disabled = inCd; rb.textContent = inCd ? "\u2713 Checked today" : "\u21BB Get Fresh Data"; if (!inCd) { rb.onclick = async function() { rb.disabled = true; rb.textContent = "Checking..."; try { const f = await fetchLiveWtw(seed, slug, db); renderProvidersUI(f.providers, f.country, f.updatedAt, seed, slug, db); } catch (e) { rb.disabled = false; rb.textContent = "\u21BB Retry"; } }; } foot.appendChild(note); foot.appendChild(rb); bodyEl.appendChild(foot); }
+export async function loadTitleMedia(seed) { if (!seed || !seed.title) return; const slug = slugifyTitle(seed.title + "_" + (seed.year || "")); const db = getFirestoreDb(); let resolvedId = seed.trailer_id || ""; const btn = document.getElementById("detailTrailerBtn"); if (btn) { btn.onclick = function(e) { e.preventDefault(); e.stopPropagation(); window.open(buildDirectTrailerUrl(seed.title, seed.year || "", resolvedId), "_blank", "noopener"); }; } const local = getLocalCache(slug); if (local && local.providers) { renderProvidersUI(local.providers, local.country || "IN", local.updatedAt || 0, seed, slug, db); return; } if (db) { try { const snap = await db.collection("title_media").doc(slug).get(); if (snap.exists) { const c = snap.data() || {}; if (c.trailer_id) { resolvedId = c.trailer_id; seed.trailer_id = c.trailer_id; } if (c.providers) { setLocalCache(slug, { providers: c.providers, country: c.country || "IN", updatedAt: c.updatedAt || 0 }); renderProvidersUI(c.providers, c.country || "IN", c.updatedAt || 0, seed, slug, db); return; } } } catch (e) {} } const sm = await loadStaticWtw(); if (sm && sm[slug]) { const p = parseStaticEntry(sm[slug]); if (p) { renderProvidersUI(p.providers, p.country, 0, seed, slug, db); return; } } renderCheckButton(seed, slug, db); }
+window.playDirectTrailer = function(btn) { if (!btn) return; const t = (btn.dataset.title || "").trim(); const y = (btn.dataset.year || "").trim(); const id = (btn.dataset.trailerid || "").trim(); if (!t) return; window.open(buildDirectTrailerUrl(t, y, id), "_blank", "noopener"); };
