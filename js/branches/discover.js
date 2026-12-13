@@ -2,7 +2,7 @@
 import { loadTitleMedia } from './titleMedia.js';
 import { loadWatchOrderGuide } from './titleGuide.js';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
-import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction } from './psychMap.js';
+import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor } from './psychMap.js';
 import { getVaultState } from './storage.js';
 import { registerCatalogPosters } from './posters.js';
 
@@ -286,7 +286,7 @@ function renderPosterCard(m, watchedSet, extraClass = "shelf-card") {
         <div class="${extraClass}" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
             <div class="poster-frame">
                 <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
-                <span class="poster-badge-tl ${typeClass}">${typeLabel}</span>
+                <span class="poster-badge-tl ${typeClass}" style="background:${getItemAccentColor(m)}">${typeLabel}</span>
                 ${isWatched ? '<span class="poster-badge-seen">✓</span>' : ''}
                 ${m.year ? `<span class="poster-badge-bl">${escapeHtml(String(m.year))}</span>` : ''}
             </div>
@@ -397,7 +397,7 @@ function renderSeeAllContent() {
                     <div class="ranked-poster-wrap">
                         <div class="poster-frame">
                             <img src="${escapeAttr(m.poster || '')}" alt="${safeTitle}" loading="lazy" decoding="async">
-                            <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}">${typeLabel}</span>
+                            <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}">${typeLabel}</span>
                         </div>
                         <span class="ranked-number">${idx + 1}</span>
                     </div>
