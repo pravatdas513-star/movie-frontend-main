@@ -2032,3 +2032,5 @@ body {
     background: rgba(245, 158, 11, 0.22);
     color: #fbbf24;
 }
+
+#filter-modal, #filter-modal * { --green: #06c149 !important; --green-hover: #05a83f !important; --green-soft: rgba(6,193,73,0.18) !important; }

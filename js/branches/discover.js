@@ -2,7 +2,7 @@
 import { loadTitleMedia } from './titleMedia.js';
 import { loadWatchOrderGuide } from './titleGuide.js';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
-import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor, applyPosterTheme } from './psychMap.js';
+import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor, applyPosterTheme, extractPosterTheme } from './psychMap.js';
 import { getVaultState } from './storage.js';
 import { registerCatalogPosters } from './posters.js';
 
@@ -265,12 +265,14 @@ function startHeroAutoRotate() {
     }, 6500);
 }
 
+let _lastBrowseList=[];
+function _syncHeroColor(m){ const e=document.getElementById('hero-carousel'); if(!e||!m) return; const fb=getItemAccentColor(m); e.style.setProperty('--green',fb); e.style.setProperty('--green-hover',fb); if(m.poster) extractPosterTheme(m.poster,m).then(t=>{ if(t&&t['--green']){ e.style.setProperty('--green',t['--green']); e.style.setProperty('--green-hover',t['--green-hover']||t['--green']); if(t['--green-soft']) e.style.setProperty('--green-soft',t['--green-soft']); } }); }
 export function goToHeroSlide(idx) {
     heroIndex = idx;
     const slides = document.querySelectorAll('#hero-carousel .hero-slide');
     const dots = document.querySelectorAll('#hero-carousel .hero-dot');
     slides.forEach((s, i) => s.classList.toggle('active', i === heroIndex));
-    dots.forEach((d, i) => d.classList.toggle('active', i === heroIndex));
+    dots.forEach((d, i) => d.classList.toggle('active', i === heroIndex)); _syncHeroColor(heroItems[heroIndex]);
 }
 
 /* =========================================
@@ -517,7 +519,7 @@ function getFilteredSearchItems() {
     }
 
     if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
+        const _rq=searchQuery.trim().toLowerCase(); const _al={comedey:'comedy',comady:'comedy',horor:'horror',romanc:'romance',romcom:'romance',scifi:'sci-fi','sci fi':'sci-fi',fantacy:'fantasy',triller:'thriller',thiller:'thriller'}; const q=_al[_rq]||_rq;
         const exactMatch = catalogData.find(m => m.title.toLowerCase().includes(q));
         const directMatches = items.filter(m =>
             m.title.toLowerCase().includes(q) ||
@@ -574,13 +576,7 @@ export function renderDiscoverGrid() {
     if (resultsWrap) resultsWrap.style.display = 'block';
     if (!grid) return;
 
-    if (summaryEl) {
-        const pills = [];
-        if (filterFormat !== "all") pills.push(filterFormat === "movies" ? "Movies" : "Anime");
-        if (filterSort !== "default") pills.push(`Sort: ${filterSort}`);
-        filterGenres.forEach(g => pills.push(g));
-        summaryEl.innerHTML = pills.map(p => `<span class="active-filter-tag">${escapeHtml(p)}</span>`).join('');
-    }
+    if (summaryEl) { const pills=[]; if(!Object.is(filterFormat,'all')) pills.push({label:Object.is(filterFormat,'movies')?'Movies':'Anime',type:'format',val:}); if(!Object.is(filterSort,'default')) pills.push({label:'Sort: '+filterSort,type:'sort',val:}); filterGenres.forEach(g=>pills.push({label:g,type:'genre',val:g})); summaryEl.innerHTML=pills.map(p=>'<span class="active-filter-tag" data-ftype="'+p.type+'" data-fval="'+escapeAttr(p.val)+'" onclick="removeActiveFilter(this.dataset.ftype,this.dataset.fval)" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">'+escapeHtml(p.label)+' <span style="font-weight:700;opacity:0.85;">&times;</span></span>').join(''); }
 
     const allItems = getFilteredSearchItems();
     const state = getVaultState();
@@ -600,7 +596,7 @@ export function renderDiscoverGrid() {
         return;
     }
 
-    const items = allItems.slice(0, visibleLimit);
+    _lastBrowseList = allItems; const items = allItems.slice(0, visibleLimit);
     grid.innerHTML = items.map(m => renderPosterCard(m, watchedSet, "grid-poster-card")).join('');
 
     if (loadMoreWrap) {
@@ -931,3 +927,7 @@ window._askTitleAI = (title, presetPrompt) => {
     const item = catalogData.find(m => m && m.title && m.title.toLowerCase() === String(title || '').toLowerCase());
     askInlineTitleAI(title, item ? item.year : '', item ? item.is_movie : false, presetPrompt, item, catalogData);
 };
+
+export function removeActiveFilter(type,val){ if(Object.is(type,'format')) filterFormat='all'; else if(Object.is(type,'sort')) filterSort='default'; else if(Object.is(type,'genre')) filterGenres.delete(val); visibleLimit=PAGE_SIZE; renderDiscoverGrid(); }
+if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiveFilter; }
+(function _initDetailSwipe(){ if(Object.is(typeof document,'undefined')) return; let sx=0,sy=0; document.addEventListener('touchstart',e=>{ const d=document.getElementById('discover-detail'); if(!d||Object.is(d.style.display,'none')||!d.contains(e.target)) return; sx=e.touches[0].clientX; sy=e.touches[0].clientY; },{passive:true}); document.addEventListener('touchend',e=>{ const d=document.getElementById('discover-detail'); if(!d||Object.is(d.style.display,'none')||!activeDetailSeed||!_lastBrowseList.length) return; const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy; if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.4) return; const idx=_lastBrowseList.findIndex(m=>m&&m.title&&Object.is(m.title.toLowerCase(),activeDetailSeed.title.toLowerCase())); if(idx<0) return; const ni=dx<0?idx+1:idx-1; if(ni>=0&&ni<_lastBrowseList.length) showSimilarTo(_lastBrowseList[ni].title); },{passive:true}); })();
