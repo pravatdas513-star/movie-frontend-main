@@ -62,14 +62,31 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   bodyEl.textContent = "";
   const steps = (guide && Array.isArray(guide.steps)) ? guide.steps : [];
   const yrStr = seed && seed.year ? String(seed.year) : "";
-  const kindLabel = (seed && seed.is_movie) || (steps[0] && String(steps[0].type||"").toUpperCase() in ["MOVIE"]) ? "Movie" : "Series";
+  const aType = String((seed && seed.anime_type) || (steps[0] && steps[0].type) || "").toUpperCase();
+  const epNum = Number((seed && seed.episodes) || (steps[0] && steps[0].episodes) || 0);
+  const kindLabel = (seed && seed.is_movie) || aType === "MOVIE" ? "Movie" : (aType === "OVA" ? "OVA" : (aType === "ONA" ? "ONA" : (aType === "SPECIAL" ? "Special" : "Series")));
   if (!guide || guide.is_standalone || steps.length <= 1) {
     if (badgeEl) badgeEl.textContent = "Standalone";
     const wrap = document.createElement("div");
     wrap.className = "guide-standalone";
+    wrap.style.display = "flex";
+    wrap.style.alignItems = "center";
+    wrap.style.justifyContent = "space-between";
+    wrap.style.gap = "8px";
     const sp = document.createElement("span");
     sp.textContent = yrStr ? (kindLabel + " - " + yrStr) : kindLabel;
     wrap.appendChild(sp);
+    if (epNum > 0 && kindLabel !== "Movie") {
+      const ep = document.createElement("span");
+      ep.style.fontSize = "11px";
+      ep.style.fontWeight = "700";
+      ep.style.padding = "2px 9px";
+      ep.style.borderRadius = "999px";
+      ep.style.background = "rgba(255,255,255,0.09)";
+      ep.style.color = "#e2e8f0";
+      ep.textContent = epNum === 1 ? "1 ep" : (epNum + " eps");
+      wrap.appendChild(ep);
+    }
     bodyEl.appendChild(wrap);
     return;
   }
