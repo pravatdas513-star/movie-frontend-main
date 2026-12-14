@@ -65,6 +65,32 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   const aType = String((seed && seed.anime_type) || (steps[0] && steps[0].type) || "").toUpperCase();
   const epNum = Number((seed && seed.episodes) || (steps[0] && steps[0].episodes) || 0);
   const kindLabel = aType === "MOVIE" ? "Movie" : (aType === "TV" ? "Series" : (aType === "OVA" ? "OVA" : (aType === "ONA" ? "ONA" : (aType === "SPECIAL" ? "Special" : ((seed && seed.is_movie) ? "Movie" : "Series")))));
+  if ((!guide || guide.is_standalone || steps.length <= 1) && seed && Array.isArray(seed.seasons) && seed.seasons.length >= 2) {
+    if (badgeEl) badgeEl.textContent = seed.seasons.length + " Seasons";
+    const list = document.createElement("div");
+    list.style.display = "flex"; list.style.flexDirection = "column"; list.style.gap = "8px";
+    seed.seasons.forEach(function(pair) {
+      const sNum = pair[0], sEps = pair[1];
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);";
+      const left = document.createElement("div");
+      left.style.cssText = "display:flex;align-items:center;gap:10px;";
+      const num = document.createElement("span");
+      num.style.cssText = "width:24px;height:24px;border-radius:999px;background:rgba(234,179,8,0.22);color:rgb(253,224,71);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;";
+      num.textContent = String(sNum);
+      const lbl = document.createElement("span");
+      lbl.style.cssText = "font-size:14px;font-weight:600;color:rgb(248,250,252);";
+      lbl.textContent = "Season " + sNum;
+      left.appendChild(num); left.appendChild(lbl);
+      const ep = document.createElement("span");
+      ep.style.cssText = "font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.09);color:rgb(226,232,240);white-space:nowrap;";
+      ep.textContent = Object.is(sEps, 1) ? "1 ep" : (sEps + " eps");
+      row.appendChild(left); row.appendChild(ep);
+      list.appendChild(row);
+    });
+    bodyEl.appendChild(list);
+    return;
+  }
   if (!guide || guide.is_standalone || steps.length <= 1) {
     if (badgeEl) badgeEl.textContent = "Standalone";
     const wrap = document.createElement("div");

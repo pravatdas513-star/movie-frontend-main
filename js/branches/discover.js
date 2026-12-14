@@ -67,11 +67,11 @@ let activeDetailSeed = null;
 export async function loadCatalog() {
     if (catalogData.length > 0) return catalogData;
     try {
-        const res = await fetch('data/catalog.json?v=21');
+        const res = await fetch('data/catalog.json?v=22');
         if (!res.ok) throw new Error("Catalog fetch failed");
         catalogData = await res.json();
         try {
-            const res2 = await fetch('data/catalog_2.json?v=3');
+            const res2 = await fetch('data/catalog_2.json?v=4');
             if (res2.ok) {
                 const extra = await res2.json();
                 if (Array.isArray(extra) && extra.length > 0) {
@@ -400,7 +400,7 @@ function renderSeeAllContent() {
         inner = `<div class="ranked-list">` + items.map((m, idx) => {
             const safeTitle = escapeAttr(m.title);
             const isSaved = savedSet.has(m.title.toLowerCase());
-            const typeLabel = m.is_movie ? "Movie" : "Anime";
+            const typeLabel = (m.is_movie && !Object.is(m.anime_type, "TV")) ? "Movie" : (m.is_movie ? "Series" : "Anime");
             return `
                 <div class="ranked-row" data-title="${safeTitle}" onclick="showSimilarTo(this.dataset.title)">
                     <div class="ranked-poster-wrap">
@@ -500,7 +500,7 @@ function renderTopSearches() {
                 </div>
                 <div class="top-search-info">
                     <div class="top-search-title">${escapeHtml(m.title)}</div>
-                    <div class="top-search-sub">${escapeHtml(String(m.year || ''))} • ${m.is_movie ? 'Movie' : 'Anime'}</div>
+                    <div class="top-search-sub">${escapeHtml(String(m.year || ''))} • ${(m.is_movie && !Object.is(m.anime_type, 'TV')) ? 'Movie' : (m.is_movie ? 'Series' : 'Anime')}</div>
                 </div>
                 <span class="top-search-go">▶</span>
             </div>
@@ -775,7 +775,7 @@ function renderDetailOverlay(seed) {
 
     const isWatched = watchedSet.has(seed.title.toLowerCase());
     const isSaved = savedSet.has(seed.title.toLowerCase());
-    const typeLabel = seed.is_movie ? "Movie" : "Anime";
+    const typeLabel = (seed.is_movie && !Object.is(seed.anime_type, "TV")) ? "Movie" : (seed.is_movie ? "Series" : "Anime");
     const safeTitle = escapeAttr(seed.title);
     const trailerUrl = getTrailerUrl(seed);
     const tagsHtml = (seed.categories || []).map(c => `<span class="detail-tag">${escapeHtml(c)}</span>`).join('');
