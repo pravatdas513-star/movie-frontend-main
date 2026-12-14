@@ -64,7 +64,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   const yrStr = seed && seed.year ? String(seed.year) : "";
   const aType = String((seed && seed.anime_type) || (steps[0] && steps[0].type) || "").toUpperCase();
   const epNum = Number((seed && seed.episodes) || (steps[0] && steps[0].episodes) || 0);
-  const kindLabel = (seed && seed.is_movie) || aType === "MOVIE" ? "Movie" : (aType === "OVA" ? "OVA" : (aType === "ONA" ? "ONA" : (aType === "SPECIAL" ? "Special" : "Series")));
+  const kindLabel = aType === "MOVIE" ? "Movie" : (aType === "TV" ? "Series" : (aType === "OVA" ? "OVA" : (aType === "ONA" ? "ONA" : (aType === "SPECIAL" ? "Special" : ((seed && seed.is_movie) ? "Movie" : "Series")))));
   if (!guide || guide.is_standalone || steps.length <= 1) {
     if (badgeEl) badgeEl.textContent = "Standalone";
     const wrap = document.createElement("div");
@@ -246,7 +246,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
         yrEl.textContent = "(" + String(st.year) + ")";
         top.appendChild(yrEl);
       }
-      const metaTxt = formatMetaBadge(st);
+      const mItem = cards[idx] && cards[idx].match; const metaTxt = formatMetaBadge({ episodes: st.episodes || (mItem && mItem.episodes) || 0, type: st.type || (mItem && (mItem.anime_type || (mItem.is_movie ? "MOVIE" : ""))) || "" });
       if (metaTxt) {
         const epEl = document.createElement("span");
         epEl.className = "guide-ep-badge";
