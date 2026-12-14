@@ -67,11 +67,11 @@ let activeDetailSeed = null;
 export async function loadCatalog() {
     if (catalogData.length > 0) return catalogData;
     try {
-        const res = await fetch('data/catalog.json?v=19');
+        const res = await fetch('data/catalog.json?v=20');
         if (!res.ok) throw new Error("Catalog fetch failed");
         catalogData = await res.json();
         try {
-            const res2 = await fetch('data/catalog_2.json?v=1');
+            const res2 = await fetch('data/catalog_2.json?v=2');
             if (res2.ok) {
                 const extra = await res2.json();
                 if (Array.isArray(extra) && extra.length > 0) {

@@ -1,7 +1,7 @@
 let staticGuidesPromise = null;
 function loadStaticGuides() {
   if (!staticGuidesPromise) {
-    staticGuidesPromise = fetch("./data/guides.json").then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
+    staticGuidesPromise = fetch("./data/guides.json?v=2").then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
   }
   return staticGuidesPromise;
 }
