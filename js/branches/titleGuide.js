@@ -62,7 +62,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   bodyEl.textContent = "";
   const steps = (guide && Array.isArray(guide.steps)) ? guide.steps : [];
   const yrStr = seed && seed.year ? String(seed.year) : "";
-  const kindLabel = seed && seed.is_movie ? "Movie" : "Series";
+  const kindLabel = (seed && seed.is_movie) || (steps[0] && String(steps[0].type||"").toUpperCase() in ["MOVIE"]) ? "Movie" : "Series";
   if (!guide || guide.is_standalone || steps.length <= 1) {
     if (badgeEl) badgeEl.textContent = "Standalone";
     const wrap = document.createElement("div");
@@ -237,9 +237,9 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
         epEl.style.cssText = "font-size:10px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);padding:1px 7px;border-radius:999px;white-space:nowrap;";
         top.appendChild(epEl);
       }
-      if (isCurPage || isActive) {
+      if (isActive) {
         const cb = document.createElement("span");
-        cb.textContent = isCurPage ? "CURRENT" : "SELECTED";
+        cb.textContent = "CURRENT";
         cb.style.cssText = "margin-left:auto;font-size:10px;font-weight:700;color:#06c149;background:rgba(6,193,73,0.16);padding:2px 7px;border-radius:999px;white-space:nowrap;";
         top.appendChild(cb);
       }
