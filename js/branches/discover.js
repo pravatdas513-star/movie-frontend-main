@@ -762,6 +762,7 @@ export function clearDiscoverSimilar() {
         detailEl.innerHTML = '';
     }
     activeDetailSeed = null;
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.focus(); } catch (_) {}
 }
 
 function renderDetailOverlay(seed) {
@@ -902,6 +903,7 @@ function renderDetailOverlay(seed) {
     detailEl.style.touchAction = 'pan-y';
     detailEl.style.overscrollBehaviorX = 'none';
     detailEl.scrollTop = 0;
+    try { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur(); detailEl.tabIndex = -1; detailEl.style.outline = 'none'; detailEl.focus({ preventScroll: true }); window.focus(); } catch (_) {}
     loadGlobalFanRating(seed.title);
     loadTitleMedia(seed);
     loadWatchOrderGuide(seed, catalogData, showSimilarTo);
@@ -936,4 +938,166 @@ window._askTitleAI = (title, presetPrompt) => {
 
 export function removeActiveFilter(type,val){ if(Object.is(type,'format')) filterFormat='all'; else if(Object.is(type,'sort')) filterSort='default'; else if(Object.is(type,'genre')) filterGenres.delete(val); _saveFilters(); visibleLimit=PAGE_SIZE; renderDiscoverGrid(); }
 if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiveFilter; }
-(function _initDetailSwipe(){ if(Object.is(typeof document,'undefined')) return; let sx=0,sy=0,ignore=true; const sameItem=(a,b)=>a===b||!!(a&&b&&a.title===b.title&&String(a.year)===String(b.year)); const idxIn=(list,it)=>{ if(!list||!it) return -1; const i=list.indexOf(it); return i>=0?i:list.findIndex(m=>sameItem(m,it)); }; const getNavList=()=>{ const cur=activeDetailSeed; if(!cur) return []; if(_franchiseNav&&_franchiseNav.length>1&&idxIn(_franchiseNav,cur)>=0) return _franchiseNav; if(_lastBrowseList&&_lastBrowseList.length>1&&idxIn(_lastBrowseList,cur)>=0) return _lastBrowseList; return Array.isArray(catalogData)?catalogData:[]; }; const navDetail=(dir)=>{ const d=document.getElementById('discover-detail'); if(!d||d.style.display==='none'||!activeDetailSeed) return; const list=getNavList(); if(!list||list.length<2) return; const i=idxIn(list,activeDetailSeed); if(i<0) return; const next=list[(i+dir+list.length)%list.length]; if(next&&next.title&&next!==activeDetailSeed) showSimilarTo(next.title,next); }; const isHorizScroll=(el,root)=>{ if(el&&el.closest&&el.closest('.similar-shelf,.shelf-track,.fc-stage,.detail-poster-card.has-deck,.tg-stage,.tg-carousel,[data-no-page-swipe]')) return true; let cur=el; while(cur&&!Object.is(cur,root)&&!Object.is(cur,document.body)){ if(cur.scrollWidth>cur.clientWidth+4){ const ox=getComputedStyle(cur).overflowX; if(Object.is(ox,'auto')||Object.is(ox,'scroll')) return true; } cur=cur.parentElement; } return false; }; let tmx=0,tmy=0; document.addEventListener('touchstart',e=>{ const d=document.getElementById('discover-detail'); if(!d||d.style.display==='none'||!d.contains(e.target)||e.touches.length!==1||isHorizScroll(e.target,d)){ ignore=true; return; } ignore=false; sx=tmx=e.touches[0].clientX; sy=tmy=e.touches[0].clientY; },{passive:true}); document.addEventListener('touchmove',e=>{ if(ignore||!e.touches.length) return; tmx=e.touches[0].clientX; tmy=e.touches[0].clientY; },{passive:true}); const finishSwipe=(x,y)=>{ if(ignore) return; ignore=true; const dx=x-sx,dy=y-sy; if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.2) return; navDetail(dx<0?1:-1); }; document.addEventListener('touchend',e=>{ const t=e.changedTouches&&e.changedTouches[0]; finishSwipe(t?t.clientX:tmx,t?t.clientY:tmy); },{passive:true}); document.addEventListener('touchcancel',()=>finishSwipe(tmx,tmy),{passive:true}); let md=false,msx=0,msy=0,mdText=false; document.addEventListener('dragstart',e=>{ const d=document.getElementById('discover-detail'); if(d&&d.style.display!=='none'&&d.contains(e.target)&&e.target&&e.target.tagName==='IMG'&&!isHorizScroll(e.target,d)) e.preventDefault(); }); document.addEventListener('mousedown',e=>{ if(e.button!==0){ md=false; return; } const d=document.getElementById('discover-detail'); if(!d||d.style.display==='none'||!d.contains(e.target)||isHorizScroll(e.target,d)||(e.target&&e.target.closest&&e.target.closest('button,a,input,textarea,select,label,[role="button"]'))){ md=false; return; } md=true; msx=e.clientX; msy=e.clientY; mdText=!!(e.target&&e.target.closest&&e.target.closest('p,.detail-desc,.detail-synopsis,.ai-chat-msg')); }); document.addEventListener('mouseup',e=>{ if(!md) return; md=false; const sel=window.getSelection&&String(window.getSelection()).trim(); if(mdText&&sel) return; const dx=e.clientX-msx,dy=e.clientY-msy; if(Math.abs(dx)<80||Math.abs(dx)<Math.abs(dy)*1.5) return; if(sel&&window.getSelection){ try{ window.getSelection().removeAllRanges(); }catch(_){} } navDetail(dx<0?1:-1); }); window.addEventListener('blur',()=>{ md=false; }); document.addEventListener('keydown',e=>{ const tag=e.target&&e.target.tagName; if(Object.is(tag,'INPUT')||Object.is(tag,'TEXTAREA')) return; if(Object.is(e.key,'ArrowRight')) navDetail(1); else if(Object.is(e.key,'ArrowLeft')) navDetail(-1); }); const addBtn=(id,txt,side,dir)=>{ if(document.getElementById(id)) return; const b=document.createElement('button'); b.type='button'; b.id=id; b.textContent=txt; b.style.cssText='position:fixed;top:50%;transform:translateY(-50%);z-index:99999;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.85);color:#fff;font-size:22px;cursor:pointer;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px);pointer-events:auto;'+side+':14px;'; b.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); navDetail(dir); }); document.body.appendChild(b); }; addBtn('dt-prev-btn','<','left',-1); addBtn('dt-next-btn','>','right',1); const ensureShelfBtns=()=>{ if(window.innerWidth<=768) return; document.querySelectorAll('.similar-shelf,.shelf-track').forEach(sh=>{ if(sh.dataset.pcArrows) return; sh.dataset.pcArrows='1'; const wrap=document.createElement('div'); wrap.style.cssText='position:relative;'; sh.parentNode.insertBefore(wrap,sh); wrap.appendChild(sh); const mk=(txt,side,dir)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=txt; b.style.cssText='position:absolute;top:50%;transform:translateY(-50%);z-index:25;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.88);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;'+side+':6px;'; b.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); sh.scrollBy({left:dir*420,behavior:'smooth'}); }); wrap.appendChild(b); }; mk('<','left',-1); mk('>','right',1); }); }; const ensureHeroBtns=()=>{ if(window.innerWidth<=768) return; const sl=document.querySelector('.hero-slide'); const hc=sl&&sl.parentElement; if(!hc||hc.dataset.pcHeroArrows) return; hc.dataset.pcHeroArrows='1'; const mk=(txt,side,dir)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=txt; b.style.cssText='position:absolute;top:50%;transform:translateY(-50%);z-index:30;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.8);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);'+side+':14px;'; b.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); if(!heroItems||heroItems.length<2) return; const nxt=(heroIndex+dir+heroItems.length)%heroItems.length; goToHeroSlide(nxt); startHeroAutoRotate(); }); hc.appendChild(b); }; mk('<','left',-1); mk('>','right',1); }; setInterval(()=>{ const d=document.getElementById('discover-detail'); const show=window.innerWidth>768&&d&&!Object.is(d.style.display,'none')&&!!activeDetailSeed; ['dt-prev-btn','dt-next-btn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=show?'flex':'none'; }); if(window.innerWidth>768){ ensureShelfBtns(); ensureHeroBtns(); } },300); })();
+(function _initDetailSwipe() {
+    if (typeof document === 'undefined') return;
+    let sx = 0, sy = 0, tmx = 0, tmy = 0, ignore = true;
+    const sameItem = (a, b) => a === b || !!(a && b && a.title === b.title && String(a.year) === String(b.year));
+    const idxIn = (list, it) => {
+        if (!list || !it) return -1;
+        const i = list.indexOf(it);
+        return i >= 0 ? i : list.findIndex(m => sameItem(m, it));
+    };
+    const getNavList = () => {
+        const cur = activeDetailSeed;
+        if (!cur) return [];
+        if (_franchiseNav && _franchiseNav.length > 1 && idxIn(_franchiseNav, cur) >= 0) return _franchiseNav;
+        if (_lastBrowseList && _lastBrowseList.length > 1 && idxIn(_lastBrowseList, cur) >= 0) return _lastBrowseList;
+        return Array.isArray(catalogData) ? catalogData : [];
+    };
+    const navDetail = (dir) => {
+        const d = document.getElementById('discover-detail');
+        if (!d || d.style.display === 'none' || !activeDetailSeed) return false;
+        const list = getNavList();
+        if (!list || list.length < 2) return false;
+        const i = idxIn(list, activeDetailSeed);
+        if (i < 0) return false;
+        const next = list[(i + dir + list.length) % list.length];
+        if (next && next.title && next !== activeDetailSeed) {
+            showSimilarTo(next.title, next);
+            return true;
+        }
+        return false;
+    };
+    const navHomeHero = (dir) => {
+        if (!Array.isArray(heroItems) || heroItems.length < 2) return false;
+        const hc = document.getElementById('hero-carousel');
+        if (!hc || hc.offsetParent === null) return false;
+        const overlays = document.querySelectorAll('.full-overlay');
+        for (let i = 0; i < overlays.length; i++) {
+            const ov = overlays[i];
+            if (ov && ov.style.display !== 'none' && getComputedStyle(ov).display !== 'none') return false;
+        }
+        const nxt = (heroIndex + dir + heroItems.length) % heroItems.length;
+        goToHeroSlide(nxt);
+        startHeroAutoRotate();
+        return true;
+    };
+    const isHorizScroll = (el, root) => {
+        if (el && el.closest && el.closest('.similar-shelf,.shelf-track,.fc-stage,.detail-poster-card.has-deck,.tg-stage,.tg-carousel,[data-no-page-swipe]')) return true;
+        let cur = el;
+        while (cur && cur !== root && cur !== document.body) {
+            if (cur.scrollWidth > cur.clientWidth + 4) {
+                const ox = getComputedStyle(cur).overflowX;
+                if (ox === 'auto' || ox === 'scroll') return true;
+            }
+            cur = cur.parentElement;
+        }
+        return false;
+    };
+    const isTypingInVisibleField = (el) => {
+        if (!el) return false;
+        const field = el.closest ? el.closest('input,textarea,select,[contenteditable="true"]') : null;
+        if (!field) return false;
+        if (field.offsetParent === null || getComputedStyle(field).visibility === 'hidden') return false;
+        return true;
+    };
+
+    // Phone touch swipe (kept intact)
+    document.addEventListener('touchstart', e => {
+        const d = document.getElementById('discover-detail');
+        if (!d || d.style.display === 'none' || !d.contains(e.target) || e.touches.length !== 1 || isHorizScroll(e.target, d)) {
+            ignore = true;
+            return;
+        }
+        ignore = false;
+        sx = tmx = e.touches[0].clientX;
+        sy = tmy = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if (ignore || !e.touches.length) return;
+        tmx = e.touches[0].clientX;
+        tmy = e.touches[0].clientY;
+    }, { passive: true });
+    const finishSwipe = (x, y) => {
+        if (ignore) return;
+        ignore = true;
+        const dx = x - sx, dy = y - sy;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        navDetail(dx < 0 ? 1 : -1);
+    };
+    document.addEventListener('touchend', e => {
+        const t = e.changedTouches && e.changedTouches[0];
+        finishSwipe(t ? t.clientX : tmx, t ? t.clientY : tmy);
+    }, { passive: true });
+    document.addEventListener('touchcancel', () => finishSwipe(tmx, tmy), { passive: true });
+
+    // Always-on PC keyboard arrows (capture phase, works without clicking first)
+    window.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (isTypingInVisibleField(document.activeElement) || isTypingInVisibleField(e.target)) return;
+        const dir = e.key === 'ArrowRight' ? 1 : -1;
+        const d = document.getElementById('discover-detail');
+        const detailOpen = !!(d && d.style.display !== 'none' && activeDetailSeed);
+        if (detailOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            navDetail(dir);
+            return;
+        }
+        if (navHomeHero(dir)) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
+
+    // Ensure keyboard is active immediately on page load (clear any hidden auto-focused input)
+    const ensureReadyFocus = () => {
+        try {
+            const ae = document.activeElement;
+            if (ae && ae !== document.body && !isTypingInVisibleField(ae) && ae.blur) ae.blur();
+            window.focus();
+        } catch (_) {}
+    };
+    if (document.readyState === 'complete') ensureReadyFocus();
+    else window.addEventListener('load', ensureReadyFocus, { once: true });
+    setTimeout(ensureReadyFocus, 350);
+
+    // Remove any leftover big detail buttons if present
+    ['dt-prev-btn', 'dt-next-btn'].forEach(id => {
+        const old = document.getElementById(id);
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+    });
+
+    // Keep PC mouse < > buttons on small horizontal shelves only (blur on click so keyboard stays free)
+    const ensureShelfBtns = () => {
+        if (window.innerWidth <= 768) return;
+        document.querySelectorAll('.similar-shelf,.shelf-track').forEach(sh => {
+            if (sh.dataset.pcArrows) return;
+            sh.dataset.pcArrows = '1';
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'position:relative;';
+            sh.parentNode.insertBefore(wrap, sh);
+            wrap.appendChild(sh);
+            const mk = (txt, side, dir) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.tabIndex = -1;
+                b.textContent = txt;
+                b.style.cssText = 'position:absolute;top:50%;transform:translateY(-50%);z-index:25;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.88);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;' + side + ':6px;';
+                b.addEventListener('click', ev => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    b.blur();
+                    sh.scrollBy({ left: dir * 420, behavior: 'smooth' });
+                });
+                wrap.appendChild(b);
+            };
+            mk('<', 'left', -1);
+            mk('>', 'right', 1);
+        });
+    };
+    setInterval(() => {
+        if (window.innerWidth > 768) ensureShelfBtns();
+    }, 350);
+})();
