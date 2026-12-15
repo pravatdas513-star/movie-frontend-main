@@ -1,7 +1,7 @@
 let staticGuidesPromise = null;
 function loadStaticGuides() {
   if (!staticGuidesPromise) {
-    staticGuidesPromise = fetch("./data/guides.json?v=3").then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
+    staticGuidesPromise = fetch("./data/guides.json?v=5").then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
   }
   return staticGuidesPromise;
 }
@@ -408,3 +408,23 @@ export async function loadWatchOrderGuide(seed, catalog, onSelectTitle) {
   const hit = guides && guides[slug];
   renderWatchOrderUI(hit || { is_standalone: true, steps: [] }, seed, catalog, onSelectTitle);
 }
+export async function getFranchiseItems(seed, catalog) {
+  if (!seed || !seed.title) return [];
+
+  const guides = await loadStaticGuides();
+  const hit = guides && guides[slugifyTitle(seed.title + "_" + (seed.year || ""))];
+  const steps = (hit && Array.isArray(hit.steps)) ? hit.steps : [];
+  if (!hit || hit.is_standalone || steps.length < 2) return [];
+  const lookup = buildCatalogLookup(catalog);
+  const out = [], seen = new Set();
+  steps.forEach(function(st) {
+    const m = findCatalogItem(st, lookup);
+    if (!m || !m.title) return;
+    const k = m.title.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push(m);
+  });
+  return out;
+}
+
