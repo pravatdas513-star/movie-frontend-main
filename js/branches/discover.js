@@ -969,14 +969,14 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
         return false;
     };
     const navHomeHero = (dir) => {
-        if (!Array.isArray(heroItems) || heroItems.length < 2) return false;
-        const hc = document.getElementById('hero-carousel');
-        if (!hc || hc.offsetParent === null) return false;
+        const hv = document.getElementById('home-view');
+        if (!hv || !hv.classList.contains('active')) return false;
         const overlays = document.querySelectorAll('.full-overlay');
         for (let i = 0; i < overlays.length; i++) {
-            const ov = overlays[i];
-            if (ov && ov.style.display !== 'none' && getComputedStyle(ov).display !== 'none') return false;
+            if (getComputedStyle(overlays[i]).display !== 'none') return false;
         }
+        if (!Array.isArray(heroItems) || heroItems.length < 2) { try { renderHeroCarousel(); } catch (_) {} }
+        if (!Array.isArray(heroItems) || heroItems.length < 2) return false;
         const nxt = (heroIndex + dir + heroItems.length) % heroItems.length;
         goToHeroSlide(nxt);
         startHeroAutoRotate();
@@ -1031,30 +1031,35 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
     }, { passive: true });
     document.addEventListener('touchcancel', () => finishSwipe(tmx, tmy), { passive: true });
 
-    // Always-on PC keyboard arrows (capture phase, works without clicking first)
+    // Always-on PC keyboard arrows (capture phase). Never lets the browser scroll shelves natively.
     window.addEventListener('keydown', e => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (isTypingInVisibleField(document.activeElement) || isTypingInVisibleField(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         const dir = e.key === 'ArrowRight' ? 1 : -1;
         const d = document.getElementById('discover-detail');
         const detailOpen = !!(d && d.style.display !== 'none' && activeDetailSeed);
-        if (detailOpen) {
-            e.preventDefault();
-            e.stopPropagation();
-            navDetail(dir);
-            return;
-        }
-        if (navHomeHero(dir)) {
-            e.preventDefault();
-            e.stopPropagation();
+
+        if (detailOpen) { navDetail(dir); return; }
+        navHomeHero(dir);
+    }, true);
+
+    // Scrollable shelves must never hold keyboard focus (Chrome makes scrollers focusable)
+    document.addEventListener('focusin', e => {
+        const t = e.target;
+        if (t && t.closest && t.closest('.shelf-track,.similar-shelf,.hero-carousel,#home-scroll') && !isTypingInVisibleField(t)) {
+            try { t.blur(); window.focus(); } catch (_) {}
         }
     }, true);
 
-    // Ensure keyboard is active immediately on page load (clear any hidden auto-focused input)
+    // Keyboard ready immediately on load: clear any stray focus, no click needed
     const ensureReadyFocus = () => {
         try {
             const ae = document.activeElement;
+
             if (ae && ae !== document.body && !isTypingInVisibleField(ae) && ae.blur) ae.blur();
             window.focus();
         } catch (_) {}
@@ -1062,6 +1067,7 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
     if (document.readyState === 'complete') ensureReadyFocus();
     else window.addEventListener('load', ensureReadyFocus, { once: true });
     setTimeout(ensureReadyFocus, 350);
+    setTimeout(ensureReadyFocus, 1500);
 
     // Remove any leftover big detail buttons if present
     ['dt-prev-btn', 'dt-next-btn'].forEach(id => {
