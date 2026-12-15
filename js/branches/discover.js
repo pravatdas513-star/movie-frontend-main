@@ -950,8 +950,8 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
     const getNavList = () => {
         const cur = activeDetailSeed;
         if (!cur) return [];
-        if (_franchiseNav && _franchiseNav.length > 1 && idxIn(_franchiseNav, cur) >= 0) return _franchiseNav;
         if (_lastBrowseList && _lastBrowseList.length > 1 && idxIn(_lastBrowseList, cur) >= 0) return _lastBrowseList;
+        if (_franchiseNav && _franchiseNav.length > 1 && idxIn(_franchiseNav, cur) >= 0) return _franchiseNav;
         return Array.isArray(catalogData) ? catalogData : [];
     };
     const navDetail = (dir) => {
