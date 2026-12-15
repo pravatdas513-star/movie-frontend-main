@@ -401,18 +401,85 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   paintList();
   syncHeroUI();
 }
+var _syncCache = { g: null, n: -1, map: null };
+function guideFamilyPrefix(t) { return normText(String(t || "").split(/\s*[:\-\u2013\u2014]\s+/)[0]); }
+function buildSyncMap(guides, catalog) {
+
+  if (!guides || !Array.isArray(catalog)) return new Map();
+  if (_syncCache.map && _syncCache.g === guides && _syncCache.n === catalog.length) return _syncCache.map;
+  const uniq = [], seenSig = new Set(), inGuide = new Set();
+  Object.keys(guides).forEach(function(k) {
+    const g = guides[k];
+    if (!g || g.is_standalone || !Array.isArray(g.steps) || g.steps.length < 2) return;
+    g.steps.forEach(function(s) { inGuide.add(s.slug); });
+    const sig = g.steps.map(function(s) { return s.slug; }).join("|");
+    if (seenSig.has(sig)) return;
+    seenSig.add(sig);
+    uniq.push(g);
+  });
+  const owner = new Map();
+  uniq.forEach(function(g, gi) {
+    const cnt = new Map();
+    g.steps.forEach(function(s) { const p = guideFamilyPrefix(s.title); if (p.length >= 8) cnt.set(p, (cnt.get(p) || 0) + 1); });
+
+    cnt.forEach(function(c, p) {
+      if (c < 2) return;
+      const o = owner.get(p);
+      if (o === undefined) owner.set(p, gi); else if (o !== gi) owner.set(p, -1);
+    });
+  });
+  const pending = new Map(), seenItem = new Set();
+  catalog.forEach(function(m) {
+    if (!m || !m.title) return;
+    const sl = slugifyTitle(m.title + "_" + (m.year || ""));
+    if (seenItem.has(sl) || inGuide.has(sl) || guides[sl]) return;
+    seenItem.add(sl);
+    const p = guideFamilyPrefix(m.title);
+    if (p.length < 8) return;
+    const gi = owner.get(p);
+    if (gi === undefined || gi < 0) return;
+
+    if (!pending.has(gi)) pending.set(gi, []);
+    pending.get(gi).push({ m: m, slug: sl });
+  });
+  const map = new Map();
+  pending.forEach(function(items, gi) {
+    const steps = uniq[gi].steps.map(function(s) { return Object.assign({}, s); });
+    items.sort(function(a, b) { return (parseInt(a.m.year, 10) || 9999) - (parseInt(b.m.year, 10) || 9999); });
+    items.forEach(function(it) {
+      const y = parseInt(it.m.year, 10) || 9999;
+      let pos = 0;
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if ((parseInt(steps[i].year, 10) || 9999) <= y) { pos = i + 1; break; }
+      }
+      const st = { title: it.m.title, year: String(it.m.year || ""), slug: it.slug, type: it.m.anime_type || (it.m.is_movie ? "MOVIE" : "TV") };
+      if (it.m.episodes) st.episodes = it.m.episodes;
+      steps.splice(pos, 0, st);
+
+    });
+    steps.forEach(function(s, i) { s.order = i + 1; });
+    const ng = { is_standalone: false, steps: steps };
+    steps.forEach(function(s) { map.set(s.slug, ng); });
+  });
+  _syncCache = { g: guides, n: catalog.length, map: map };
+  return map;
+}
+function lookupGuide(guides, catalog, slug) {
+  const m = buildSyncMap(guides, catalog);
+  return m.get(slug) || (guides && guides[slug]) || null;
+}
 export async function loadWatchOrderGuide(seed, catalog, onSelectTitle) {
   if (!seed || !seed.title) return;
   const slug = slugifyTitle(seed.title + "_" + (seed.year || ""));
   const guides = await loadStaticGuides();
-  const hit = guides && guides[slug];
+  const hit = lookupGuide(guides, catalog, slug);
   renderWatchOrderUI(hit || { is_standalone: true, steps: [] }, seed, catalog, onSelectTitle);
 }
 export async function getFranchiseItems(seed, catalog) {
   if (!seed || !seed.title) return [];
 
   const guides = await loadStaticGuides();
-  const hit = guides && guides[slugifyTitle(seed.title + "_" + (seed.year || ""))];
+  const hit = lookupGuide(guides, catalog, slugifyTitle(seed.title + "_" + (seed.year || "")));
   const steps = (hit && Array.isArray(hit.steps)) ? hit.steps : [];
   if (!hit || hit.is_standalone || steps.length < 2) return [];
   const lookup = buildCatalogLookup(catalog);
