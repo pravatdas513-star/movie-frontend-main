@@ -951,7 +951,7 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
         const cur = activeDetailSeed;
         if (!cur) return [];
         if (_lastBrowseList && _lastBrowseList.length > 1 && idxIn(_lastBrowseList, cur) >= 0) return _lastBrowseList;
-        if (_franchiseNav && _franchiseNav.length > 1 && idxIn(_franchiseNav, cur) >= 0) return _franchiseNav;
+       
         return Array.isArray(catalogData) ? catalogData : [];
     };
     const navDetail = (dir) => {
@@ -1107,3 +1107,5 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
         if (window.innerWidth > 768) ensureShelfBtns();
     }, 350);
 })();
+
+(function(){document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;if(t.closest('#discover-detail'))return;if(t.closest('#discover-grid'))return;var cont=t.closest('.shelf-track, #top-searches-list, #see-all-body, #hero-carousel, .watchlist-drawer-list');if(!cont)return;if(cont.closest('.similar-shelf'))return;if(cont.id==='hero-carousel'){if(Array.isArray(heroItems)&&heroItems.length>1)_lastBrowseList=heroItems;return;}var els=cont.querySelectorAll('[data-title]');var out=[];for(var i=0;i<els.length;i++){var tt=(els[i].dataset.title||'').toLowerCase();for(var j=0;j<catalogData.length;j++){if(catalogData[j].title&&catalogData[j].title.toLowerCase()===tt){out.push(catalogData[j]);break;}}}if(out.length>1)_lastBrowseList=out;},true);})();
