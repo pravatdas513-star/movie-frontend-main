@@ -1,7 +1,7 @@
 import { getItemAccentColor } from './psychMap.js';
 // Branch: Full-Screen My List (All / Plan to Watch / Watched)
 import { getVaultState } from './storage.js';
-import { getCatalogData } from './discover.js?v=37';
+import { getCatalogData } from './discover.js?v=38';
 
 let activeMyListFilter = 'all'; // all | watchlist | watched
 

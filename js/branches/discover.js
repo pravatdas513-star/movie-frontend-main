@@ -569,7 +569,7 @@ export function renderDiscoverGrid() {
         if (defaultWrap) defaultWrap.style.display = 'block';
         if (resultsWrap) resultsWrap.style.display = 'none';
         renderRecentSearches();
-        renderTopSearches();
+        renderTopSearches(); var _sc = document.getElementById('search-scroll'); if (_sc) _sc.scrollTop = 0;
         return;
     }
 
@@ -1207,7 +1207,7 @@ ss.className = 'suggest-sub';
 ss.textContent = String(it.m.year || '') + ' - ' + (it.m.is_movie ? 'MOVIE' : 'ANIME');
 inf.appendChild(tt); inf.appendChild(ss);
 row.appendChild(th); row.appendChild(inf);
-row.onclick = function() { window._pickSearchSuggestion(it.m.title); };
+row.onmousedown = function(ev) { ev.preventDefault(); }; row.onclick = function() { window._pickSearchSuggestion(it.m.title); };
 panel.appendChild(row);
 });
 panel.style.display = 'block';
@@ -1217,7 +1217,7 @@ var inp = document.getElementById('discoverSearch');
 if (inp) inp.value = title;
 var panel = document.getElementById('searchSuggest');
 if (panel) panel.style.display = 'none';
-try { commitRecentSearch(title); } catch (e) {}
+try { commitRecentSearch(title); } catch (e) {} try { handleDiscoverSearch(title); } catch (e) {} try { var _ps = document.getElementById('searchSuggest'); if (_ps) _ps.style.display = 'none'; } catch (e) {}
 try { showSimilarTo(title); } catch (e) {}
 };
 function _paintSugActive() {
