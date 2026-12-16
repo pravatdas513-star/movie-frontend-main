@@ -1116,9 +1116,11 @@ var _sugItems = [];
 var _sugAll = [];
 var _sugDym = '';
 var _sugIndex = null;
+var _sugIndexKey = '';
 function _normSug(s) { var t = String(s || '').normalize('NFD'), out = '', prevSp = true; for (var i = 0; i < t.length; i++) { var ch = t.charAt(i), c = t.charCodeAt(i), ok = false; if (c >= 768 && c <= 879) continue; if (ch >= 'a' && ch <= 'z') ok = true; if (ch >= 'A' && ch <= 'Z') { ch = ch.toLowerCase(); ok = true; } if (ch >= '0' && ch <= '9') ok = true; if (ok) { out += ch; prevSp = false; } else if (!prevSp) { out += ' '; prevSp = true; } } return out.trim(); }
 function _lev(a, b) { var m = a.length, n = b.length; if (!m) return n; if (!n) return m; var prev = [], cur = [], i, j; for (j = 0; j <= n; j++) prev[j] = j; for (i = 1; i <= m; i++) { cur[0] = i; for (j = 1; j <= n; j++) { var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1; var v1 = prev[j] + 1, v2 = cur[j - 1] + 1, v3 = prev[j - 1] + cost; cur[j] = v1 < v2 ? (v1 < v3 ? v1 : v3) : (v2 < v3 ? v2 : v3); } var tmp = prev; prev = cur; cur = tmp; } return prev[n]; }
-function _ensureSugIndex() { if (_sugIndex) return _sugIndex; _sugIndex = []; for (var i = 0; i < catalogData.length; i++) { var m = catalogData[i]; if (!m || !m.title) continue; _sugIndex.push({ m: m, n: _normSug(m.title) }); } return _sugIndex; }
+function _sugFilterKey() { return filterFormat + '|' + filterSort + '|' + Array.from(filterGenres).join(','); }
+function _ensureSugIndex() { var fk = _sugFilterKey(); if (_sugIndex && _sugIndexKey === fk) return _sugIndex; _sugIndex = []; _sugIndexKey = fk; var items = catalogData; if (filterFormat === 'movies') items = items.filter(function(m) { return m.is_movie === true; }); else if (filterFormat === 'anime') items = items.filter(function(m) { return m.is_movie === false; }); if (filterGenres.size > 0) { var fg = Array.from(filterGenres); items = items.filter(function(m) { var cats = m.categories || []; return fg.some(function(g) { return cats.includes(g); }); }); } for (var i = 0; i < items.length; i++) { var m = items[i]; if (!m || !m.title) continue; _sugIndex.push({ m: m, n: _normSug(m.title) }); } return _sugIndex; }
 function _findSug(qRaw) {
 var q = _normSug(qRaw);
 var res = { dym: '', items: [] };
