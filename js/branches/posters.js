@@ -89,13 +89,6 @@ async function fetchMoviesAndShows(q) {
     return "";
 }
 
-function applyDirectTrailerLink(label, trailerId) {
-    if (!trailerId) return;
-    const trailerBtn = label.querySelector('.btn-trailer');
-    if (trailerBtn) {
-        trailerBtn.href = `https://www.youtube.com/watch?v=${encodeURIComponent(trailerId)}`;
-    }
-}
 
 export async function injectPosters() {
     const labels = document.querySelectorAll('.movie-card-label:not(.processed)');
@@ -141,8 +134,7 @@ export async function injectPosters() {
         let trailerId = (label.dataset.trailerid || "").trim() || trailerCache[cacheKey] || "";
 
         if (trailerId) {
-            applyDirectTrailerLink(label, trailerId);
-        }
+                   }
 
         // 2. External fallback ONLY for uncataloged AI-chat recommendations
         if (!imgUrl || (!isMovieTag && !trailerId && label.querySelector('.btn-trailer'))) {
@@ -173,8 +165,7 @@ export async function injectPosters() {
                         trailerId = res.trailerId;
                         trailerCache[cacheKey] = trailerId;
                         saveTrailerCache();
-                        applyDirectTrailerLink(label, trailerId);
-                    }
+                                           }
                     if (imgUrl) break;
                 }
             }

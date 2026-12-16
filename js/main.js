@@ -12,8 +12,7 @@ import {
     saveVaultStateLocally, 
     saveVaultState, 
     saveMovieNote,
-    syncCheck,
-    toggleWatched,
+       toggleWatched,
     toggleWatchlist
 } from './branches/storage.js';
 import { 
@@ -43,10 +42,7 @@ import { initScheduler, getCurrentSlotTag } from './branches/scheduler.js';
 import {
     updateWatchlistBadge,
     renderWatchlistDrawer,
-    openWatchlistDrawer,
-    closeWatchlistDrawer,
-    switchDrawerTab,
-    setMyListFilter
+             setMyListFilter
 } from './branches/watchlist.js';
 import {
     initDiscover,
@@ -326,9 +322,6 @@ export async function deliverNextPart(headerLabel = "Your Recommendations") {
     }
 }
 
-export function handleSyncCheck(checkbox) {
-    syncCheck(checkbox, db, licenseKey);
-}
 
 export function handleToggleSaveCard(btn) {
     const card = btn.closest('.movie-card-label');
@@ -371,22 +364,8 @@ export function handleToggleWatchedCard(btn) {
     renderHomeShelves();
 }
 
-export function handleMarkWatchlistWatched(title) {
-    toggleWatched(title, db, licenseKey);
-    updateWatchlistBadge();
-    renderWatchlistDrawer();
-}
 
-export function handleRemoveFromWatchlist(title) {
-    toggleWatchlist({ title }, db, licenseKey);
-    updateWatchlistBadge();
-    renderWatchlistDrawer();
-}
 
-export function handleUndoWatched(title) {
-    toggleWatched(title, db, licenseKey);
-    renderWatchlistDrawer();
-}
 
 export function handleRequestPush() {
     requestPush(licenseKey, (text, sender) => addMessage(text, sender, chatContainer), notifyBtn, db);
@@ -440,17 +419,10 @@ window.pickVibe = pickVibe;
 window.send = send;
 window.deliverPrevPart = deliverPrevPart;
 window.deliverNextPart = deliverNextPart;
-window.syncCheck = handleSyncCheck;
 window.requestPush = handleRequestPush;
 window.toggleSaveCard = handleToggleSaveCard;
 window.toggleWatchedCard = handleToggleWatchedCard;
-window.openWatchlist = openWatchlistDrawer;
-window.closeWatchlist = closeWatchlistDrawer;
-window.switchDrawerTab = switchDrawerTab;
 window.setMyListFilter = setMyListFilter;
-window.markWatchlistWatched = handleMarkWatchlistWatched;
-window.removeFromWatchlist = handleRemoveFromWatchlist;
-window.undoWatched = handleUndoWatched;
 
 // 6. Bootstrap App on Load
 window.addEventListener('load', async () => {

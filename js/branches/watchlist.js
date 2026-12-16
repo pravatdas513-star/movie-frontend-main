@@ -85,7 +85,7 @@ export function renderWatchlistDrawer() {
 
     if (items.length === 0) {
         const msg = activeMyListFilter === 'watched'
-            ? "No watched titles yet.<br><br>Mark movies or anime as <b>âœ“ Seen</b> and ChilliPick will never recommend them again."
+            ? "No watched titles yet.<br><br>Mark movies or anime as <b>✓ Seen</b> and ChilliPick will never recommend them again."
             : "Your list is empty.<br><br>Tap <b>+ My List</b> on any movie or anime to save it here.";
         container.innerHTML = `<div class="watchlist-empty">${msg}</div>`;
         return;
@@ -97,28 +97,18 @@ export function renderWatchlistDrawer() {
         const clickAction = m.inCatalog ? `showSimilarTo('${safeTitle}')` : `askAIFromDiscover('Tell me more like ${safeTitle}')`;
         const posterHtml = m.poster
             ? `<img src="${escapeAttr(m.poster)}" alt="${safeTitle}" loading="lazy" decoding="async">`
-            : `<div class="poster-fallback" style="width:100%;height:100%;border-radius:0;">ðŸŽ¬</div>`;
+            : `<div class="poster-fallback" style="width:100%;height:100%;border-radius:0;">🎬</div>`;
 
         return `
             <div class="grid-poster-card" onclick="${clickAction}">
                 <div class="poster-frame">
                     ${posterHtml}
                     <span class="poster-badge-tl ${m.is_movie ? 'movie-badge' : ''}" style="background:${getItemAccentColor(m)}" data-poster="${escapeAttr(m.poster || '')}">${typeLabel}</span>
-                    ${m.status === 'watched' ? '<span class="poster-badge-seen">âœ“</span>' : ''}
+                    ${m.status === 'watched' ? '<span class="poster-badge-seen">✓</span>' : ''}
                     ${m.year ? `<span class="poster-badge-bl">${escapeHtml(String(m.year))}</span>` : ''}
                 </div>
                 <div class="grid-poster-title">${escapeHtml(m.title)}</div>
             </div>
         `;
     }).join('') + `</div>`;
-}
-
-export function openWatchlistDrawer() {
-    if (window.switchAppView) window.switchAppView('mylist');
-}
-
-export function closeWatchlistDrawer() {}
-
-export function switchDrawerTab(tab) {
-    setMyListFilter(tab === 'watched' ? 'watched' : 'watchlist');
 }

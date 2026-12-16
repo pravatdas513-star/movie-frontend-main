@@ -104,19 +104,3 @@ export function toggleWatchlist(item, db, licenseKey) {
     return !exists;
 }
 
-export function syncCheck(checkbox, db, licenseKey) {
-    const state = getVaultState();
-    const title = checkbox.value;
-
-    if (checkbox.checked) {
-        if (!state.checkedMovies.includes(title)) {
-            state.checkedMovies.push(title);
-        }
-        state.uncheckedPool = state.uncheckedPool.filter(m => m.title !== title);
-        state.heldBackgroundPool = state.heldBackgroundPool.filter(m => m.title !== title);
-        state.interactedWithCurrent = true;
-    } else {
-        state.checkedMovies = state.checkedMovies.filter(t => t !== title);
-    }
-    saveVaultState(state, db, licenseKey);
-}
