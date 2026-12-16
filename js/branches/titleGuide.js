@@ -60,7 +60,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
   const badgeEl = document.getElementById("watchOrderBadge");
   if (!bodyEl) return;
   bodyEl.textContent = "";
-  const steps = (guide && Array.isArray(guide.steps)) ? guide.steps : [];
+  let steps = (guide && Array.isArray(guide.steps)) ? guide.steps : []; var _orderMode = "release"; try { _orderMode = localStorage.getItem("ww_wo_mode") || "release"; } catch (e) {} var _hasStory = steps.some(function(s){ return typeof s.story === "number"; }); if (_orderMode === "story" && _hasStory) { steps = steps.slice().sort(function(a,b){ return (typeof a.story === "number" ? a.story : 9999) - (typeof b.story === "number" ? b.story : 9999); }); }
   const yrStr = seed && seed.year ? String(seed.year) : "";
   const aType = String((seed && seed.anime_type) || (steps[0] && steps[0].type) || "").toUpperCase();
   const epNum = Number((seed && seed.episodes) || (steps[0] && steps[0].episodes) || 0);
@@ -217,7 +217,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
       c.classList.toggle("is-center", abs === 0);
     });
     const curSt = steps[activeIdx];
-    activeTitleEl.textContent = (curSt.order || (activeIdx + 1)) + ". " + (curSt.title || "");
+    activeTitleEl.textContent = ((_orderMode === "story" && _hasStory) ? (activeIdx + 1) : (curSt.order || (activeIdx + 1))) + ". " + (curSt.title || "");
     const canOpen = Boolean(onSelectTitle && cards[activeIdx] && cards[activeIdx].match && activeIdx !== curPageIdx);
     openBtn.style.display = canOpen ? "inline-block" : "none";
     prevBtn.style.opacity = activeIdx > 0 ? "1" : "0.3";
@@ -251,7 +251,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
       };
       const num = document.createElement("div");
       num.className = "guide-num";
-      num.textContent = String(st.order || (idx + 1));
+      num.textContent = String((_orderMode === "story" && _hasStory) ? (idx + 1) : (st.order || (idx + 1)));
       const info = document.createElement("div");
       info.className = "guide-step-info";
       info.style.flex = "1";
@@ -393,7 +393,7 @@ function renderWatchOrderUI(guide, seed, catalog, onSelectTitle) {
     syncHeroUI();
   }
 
-  bodyEl.appendChild(fcWrap);
+  if (_hasStory) { var tgl = document.createElement("button"); tgl.type = "button"; tgl.className = "wo-toggle"; tgl.style.cssText = "margin:0 0 10px 0;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid rgba(6,193,73,0.5);background:rgba(6,193,73,0.12);color:#06c149;"; tgl.textContent = (_orderMode === "story") ? "Story Order (tap for Release)" : "Release Order (tap for Story)"; tgl.onclick = function(ev){ ev.stopPropagation(); try { localStorage.setItem("ww_wo_mode", _orderMode === "story" ? "release" : "story"); } catch (e) {} renderWatchOrderUI(guide, seed, catalog, onSelectTitle); }; bodyEl.insertBefore(tgl, bodyEl.firstChild); } bodyEl.appendChild(fcWrap);
   bodyEl.appendChild(tl);
   bodyEl.appendChild(btnWrap);
   bindHeroSlider();
@@ -496,4 +496,4 @@ export async function getFranchiseItems(seed, catalog) {
 }
 
 
-function __loadBothGuides(){ return Promise.all([fetch('./data/guides.json?v=5').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }), fetch('./data/guides_extra.json?v=1').then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; })]).then(function(res){ var base = res[0] || {}; var extra = res[1] || []; if (Array.isArray(extra)) { extra.forEach(function(g){ if (!g || !Array.isArray(g.steps)) return; g.steps.forEach(function(st){ if (st && st.slug) base[st.slug] = g; }); }); } return base; }); }
+function __loadBothGuides(){ return Promise.all([fetch('./data/guides.json?v=5').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }), fetch('./data/guides_extra.json?v=2').then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; })]).then(function(res){ var base = res[0] || {}; var extra = res[1] || []; if (Array.isArray(extra)) { extra.forEach(function(g){ if (!g || !Array.isArray(g.steps)) return; g.steps.forEach(function(st){ if (st && st.slug) base[st.slug] = g; }); }); } return base; }); }

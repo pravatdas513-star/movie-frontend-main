@@ -1,6 +1,6 @@
 // Branch: Immersive Home Shelves, Full-Bleed Hero Carousel, Search, Randomizer & Sort/Filter
 import { loadTitleMedia } from './titleMedia.js';
-import { loadWatchOrderGuide, getFranchiseItems } from './titleGuide.js?v=7';
+import { loadWatchOrderGuide, getFranchiseItems } from './titleGuide.js?v=8';
 import { FAN_REACTIONS, getUserVoteForTitle, loadGlobalFanRating, submitFanRating, askInlineTitleAI } from './titleSocial.js';
 import { computePsychProfile, applyPsychTheme, scoreItemForProfile, rankShelvesForProfile, recordPsychInteraction, getItemAccentColor, applyPosterTheme, extractPosterTheme } from './psychMap.js';
 import { getVaultState } from './storage.js';
