@@ -642,7 +642,7 @@ export function loadMoreDiscover() {
 }
 
 export function handleDiscoverSearch(val) {
-    searchQuery = val || "";
+    searchQuery = val || ""; try { renderSearchSuggest(searchQuery); } catch (e) {}
     visibleLimit = PAGE_SIZE;
     renderDiscoverGrid();
 }
@@ -1109,3 +1109,156 @@ if(!Object.is(typeof window,'undefined')){ window.removeActiveFilter=removeActiv
 })();
 
 (function(){document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;if(t.closest('#discover-detail'))return;if(t.closest('#discover-grid'))return;var cont=t.closest('.shelf-track, #top-searches-list, #see-all-body, #hero-carousel, .watchlist-drawer-list');if(!cont)return;if(cont.closest('.similar-shelf'))return;if(cont.id==='hero-carousel'){if(Array.isArray(heroItems)&&heroItems.length>1)_lastBrowseList=heroItems;return;}var els=cont.querySelectorAll('[data-title]');var out=[];for(var i=0;i<els.length;i++){var tt=(els[i].dataset.title||'').toLowerCase();for(var j=0;j<catalogData.length;j++){if(catalogData[j].title&&catalogData[j].title.toLowerCase()===tt){out.push(catalogData[j]);break;}}}if(out.length>1)_lastBrowseList=out;},true);})();
+
+/* ===== Search suggestions + autocorrect ===== */
+var _sugActive = -1;
+var _sugItems = [];
+var _sugAll = [];
+var _sugDym = '';
+var _sugIndex = null;
+function _normSug(s) { var t = String(s || '').normalize('NFD'), out = '', prevSp = true; for (var i = 0; i < t.length; i++) { var ch = t.charAt(i), c = t.charCodeAt(i), ok = false; if (c >= 768 && c <= 879) continue; if (ch >= 'a' && ch <= 'z') ok = true; if (ch >= 'A' && ch <= 'Z') { ch = ch.toLowerCase(); ok = true; } if (ch >= '0' && ch <= '9') ok = true; if (ok) { out += ch; prevSp = false; } else if (!prevSp) { out += ' '; prevSp = true; } } return out.trim(); }
+function _lev(a, b) { var m = a.length, n = b.length; if (!m) return n; if (!n) return m; var prev = [], cur = [], i, j; for (j = 0; j <= n; j++) prev[j] = j; for (i = 1; i <= m; i++) { cur[0] = i; for (j = 1; j <= n; j++) { var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1; var v1 = prev[j] + 1, v2 = cur[j - 1] + 1, v3 = prev[j - 1] + cost; cur[j] = v1 < v2 ? (v1 < v3 ? v1 : v3) : (v2 < v3 ? v2 : v3); } var tmp = prev; prev = cur; cur = tmp; } return prev[n]; }
+function _ensureSugIndex() { if (_sugIndex) return _sugIndex; _sugIndex = []; for (var i = 0; i < catalogData.length; i++) { var m = catalogData[i]; if (!m || !m.title) continue; _sugIndex.push({ m: m, n: _normSug(m.title) }); } return _sugIndex; }
+function _findSug(qRaw) {
+var q = _normSug(qRaw);
+var res = { dym: '', items: [] };
+if (!q) return res;
+var idx = _ensureSugIndex();
+var starts = [], words = [], fuzzy = [];
+for (var i = 0; i < idx.length; i++) {
+var e = idx[i], n = e.n;
+if (n.indexOf(q) === 0) { starts.push(e); continue; }
+if (n.indexOf(q) >= 0) { words.push(e); continue; }
+var toks = n.split(' ');
+var hit = false;
+for (var t = 0; t < toks.length; t++) { if (toks[t].indexOf(q) === 0) { hit = true; break; } }
+if (hit) { words.push(e); continue; }
+if (q.length >= 3 && q.indexOf(' ') < 0 && fuzzy.length < 80) {
+for (var t2 = 0; t2 < toks.length; t2++) {
+var tok = toks[t2];
+if (Math.abs(tok.length - q.length) <= 2 && tok.charAt(0) === q.charAt(0)) {
+var d = _lev(q, tok);
+if (d <= 2) { fuzzy.push({ e: e, d: d }); break; }
+}
+}
+}
+}
+var out = [];
+starts.sort(function(a, b) { return a.n.length - b.n.length; });
+for (var s1 = 0; s1 < starts.length && out.length < 8; s1++) out.push(starts[s1]);
+for (var w1 = 0; w1 < words.length && out.length < 8; w1++) out.push(words[w1]);
+fuzzy.sort(function(a, b) { return a.d - b.d; });
+for (var f = 0; f < fuzzy.length && out.length < 8; f++) {
+var fe = fuzzy[f].e;
+var dup = false;
+for (var k = 0; k < out.length; k++) if (out[k] === fe) { dup = true; break; }
+if (!dup) out.push(fe);
+}
+res.items = out;
+if (!starts.length && !words.length && fuzzy.length) res.dym = fuzzy[0].e.m.title;
+return res;
+}
+function renderSearchSuggest(qRaw) {
+var panel = document.getElementById('searchSuggest');
+if (!panel) return;
+_sugActive = -1;
+_sugItems = [];
+_sugAll = [];
+_sugDym = '';
+var q = String(qRaw || '').trim();
+panel.textContent = '';
+if (!q) { panel.style.display = 'none'; return; }
+var res = _findSug(q);
+_sugItems = res.items;
+_sugDym = res.dym || '';
+if (_sugDym) _sugAll.push({ dym: _sugDym });
+for (var i = 0; i < _sugItems.length; i++) _sugAll.push(_sugItems[i]);
+if (!_sugAll.length) { panel.style.display = 'none'; return; }
+if (_sugDym) {
+var dEl = document.createElement('div');
+dEl.className = 'suggest-dym';
+var lbl = document.createElement('span');
+lbl.textContent = 'Did you mean ';
+var b = document.createElement('b');
+b.textContent = _sugDym;
+var qm = document.createElement('span');
+qm.textContent = '?';
+dEl.appendChild(lbl); dEl.appendChild(b); dEl.appendChild(qm);
+dEl.onclick = function() { window._pickSearchSuggestion(_sugDym); };
+panel.appendChild(dEl);
+}
+_sugItems.forEach(function(it) {
+var row = document.createElement('div');
+row.className = 'suggest-row';
+var th = document.createElement('div');
+th.className = 'suggest-thumb';
+var im = document.createElement('img');
+im.src = it.m.poster || '';
+im.loading = 'lazy';
+im.alt = '';
+th.appendChild(im);
+var inf = document.createElement('div');
+inf.className = 'suggest-info';
+var tt = document.createElement('div');
+tt.className = 'suggest-title';
+tt.textContent = it.m.title;
+var ss = document.createElement('div');
+ss.className = 'suggest-sub';
+ss.textContent = String(it.m.year || '') + ' - ' + (it.m.is_movie ? 'MOVIE' : 'ANIME');
+inf.appendChild(tt); inf.appendChild(ss);
+row.appendChild(th); row.appendChild(inf);
+row.onclick = function() { window._pickSearchSuggestion(it.m.title); };
+panel.appendChild(row);
+});
+panel.style.display = 'block';
+}
+window._pickSearchSuggestion = function(title) {
+var inp = document.getElementById('discoverSearch');
+if (inp) inp.value = title;
+var panel = document.getElementById('searchSuggest');
+if (panel) panel.style.display = 'none';
+try { commitRecentSearch(title); } catch (e) {}
+try { showSimilarTo(title); } catch (e) {}
+};
+function _paintSugActive() {
+var panel = document.getElementById('searchSuggest');
+if (!panel) return;
+var rows = panel.children;
+for (var i = 0; i < rows.length; i++) rows[i].classList.remove('active');
+if (_sugActive >= 0 && rows[_sugActive]) rows[_sugActive].classList.add('active');
+}
+window._searchSuggestKey = function(e) {
+var panel = document.getElementById('searchSuggest');
+var open = !!(panel && panel.style.display !== 'none');
+if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+if (!open || !_sugAll.length) return;
+e.preventDefault();
+if (e.key === 'ArrowDown') _sugActive = (_sugActive + 1) % _sugAll.length;
+else _sugActive = (_sugActive - 1 + _sugAll.length) % _sugAll.length;
+_paintSugActive();
+return;
+}
+if (e.key === 'Escape') { if (panel) panel.style.display = 'none'; return; }
+if (e.key === 'Enter') {
+if (open && _sugActive >= 0 && _sugAll[_sugActive]) {
+e.preventDefault();
+var it = _sugAll[_sugActive];
+window._pickSearchSuggestion(it.dym ? it.dym : it.m.title);
+return;
+}
+if (open && _sugDym && !_sugItems.length) {
+e.preventDefault();
+window._pickSearchSuggestion(_sugDym);
+return;
+}
+var inp = document.getElementById('discoverSearch');
+if (inp) { try { commitRecentSearch(inp.value); } catch (er) {} }
+if (panel) panel.style.display = 'none';
+}
+};
+(function() {
+var inp = document.getElementById('discoverSearch');
+if (!inp) return;
+inp.addEventListener('blur', function() { setTimeout(function() { var p2 = document.getElementById('searchSuggest'); if (p2) p2.style.display = 'none'; }, 220); });
+inp.addEventListener('focus', function() { if (inp.value.trim()) { try { renderSearchSuggest(inp.value); } catch (e) {} } });
+})();
