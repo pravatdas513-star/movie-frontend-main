@@ -496,4 +496,4 @@ export async function getFranchiseItems(seed, catalog) {
 }
 
 
-function __loadBothGuides(){ return Promise.all([fetch('./data/guides.json?v=7').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }), fetch('./data/guides_extra.json?v=2').then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; })]).then(function(res){ var base = res[0] || {}; var extra = res[1] || []; if (Array.isArray(extra)) { extra.forEach(function(g){ if (!g || !Array.isArray(g.steps)) return; g.steps.forEach(function(st){ if (st && st.slug) base[st.slug] = g; }); }); } return base; }); }
+function __loadBothGuides(){ return Promise.all([fetch('./data/guides.json?v=7').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }), fetch('./data/guides_extra.json?v=3').then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; })]).then(function(res){ var base = res[0] || {}; var extra = res[1] || []; if (Array.isArray(extra)) { extra.forEach(function(g){ if (!g || !Array.isArray(g.steps)) return; g.steps.forEach(function(st){ if (st && st.slug) base[st.slug] = g; }); }); } return base; }); }
