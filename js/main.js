@@ -69,7 +69,7 @@ import {
     showSimilarTo,
     clearDiscoverSimilar,
     loadMoreDiscover
-} from './branches/discover.js?v=34';
+} from './branches/discover.js?v=35';
 
 // 1. Initialize Core State & Services
 const licenseKey = getLicenseKey();
