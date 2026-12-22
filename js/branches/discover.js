@@ -88,6 +88,15 @@ export async function loadCatalog() {
                 }
             }
         } catch (e3) {}
+        try {
+            const res4 = await fetch('data/catalog_4.json?v=1');
+            if (res4.ok) {
+                const extra4 = await res4.json();
+                if (Array.isArray(extra4) && extra4.length > 0) {
+                    catalogData = catalogData.concat(extra4);
+                }
+            }
+        } catch (e4) {}
         catalogData.forEach(m => { if (m.poster && !m.poster.startsWith('http') && !m.poster.includes('?')) m.poster += '?v=hd13'; });
         registerCatalogPosters(catalogData);
     } catch (e) {
